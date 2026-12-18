@@ -1,1 +1,317 @@
-# J.A.R.V.I.S
+# J.A.R.V.I.S.
+
+A personal AI assistant you can type or talk to. It runs on Windows, macOS and Linux, and can use either brain:
+
+- **Claude** (cloud): the smartest option, with a small cost per message
+- **Ollama** (local): free and private, runs on your own computer
+
+## What it can do
+
+It can brief you every morning, control your smart home, manage your calendar and email, tell the time, check the weather, look things up on Wikipedia, open websites and apps, set timers, take notes, report your computer's status, remember facts about you between sessions, and run terminal commands. It asks you before running each command.
+
+## 1. Install
+
+You need Python 3.10 or newer ([python.org](https://www.python.org/downloads/)) and [Git](https://git-scm.com/downloads).
+
+```bash
+git clone https://github.com/Nihar16/J.A.R.V.I.S.git jarvis
+```
+
+```bash
+cd jarvis
+```
+
+```bash
+python -m venv .venv
+```
+
+Activate the environment. On Windows:
+
+```bash
+.venv\Scripts\activate
+```
+
+On macOS / Linux:
+
+```bash
+source .venv/bin/activate
+```
+
+Then install the packages:
+
+```bash
+pip install -r requirements.txt
+```
+
+## 2. Set up a brain (one or both)
+
+### Claude (cloud)
+Sign in with the Anthropic CLI (a Claude Console account, separate from claude.ai):
+
+```bash
+ant auth login
+```
+
+Or create an API key at [platform.claude.com](https://platform.claude.com) and set `ANTHROPIC_API_KEY` (Windows: `setx ANTHROPIC_API_KEY "sk-ant-..."`, then open a new terminal; macOS/Linux: `export ANTHROPIC_API_KEY=sk-ant-...`).
+
+> If you use Claude Code and it warns that its own `/login` is expiring, run `/login` there first. Otherwise Claude Code may switch to this Console sign-in and bill your conversation to it.
+
+### Ollama (local)
+Install Ollama from [ollama.com](https://ollama.com), then download a model that supports tools:
+
+```bash
+ollama pull llama3.1:8b
+```
+
+8B models need roughly 8 GB of RAM. `qwen3:8b` is another good choice.
+
+## 3. Run it
+
+```bash
+python jarvis.py
+```
+
+It uses Claude if you're signed in, otherwise Ollama. To choose yourself:
+
+```bash
+python jarvis.py --brain ollama
+```
+
+Try saying: *"What's the weather in Tokyo?"*, *"Open calculator"*, *"Remind me in 60 seconds to stretch"*, *"My name is Alex, remember that."*
+
+In-chat commands: `/switch` (swap brains), `/reset`, `/memory`, `/briefing`, `/voice`, `/quit`.
+
+Replies **stream in word by word** as the brain writes them, and in voice modes Jarvis starts speaking after the first sentence instead of waiting for the whole answer. Press **Ctrl+C** during a long answer to stop it. In text and push-to-talk modes Jarvis then waits for your next message; in `--wake` mode Ctrl+C quits.
+
+## 4. Talk to it (optional)
+
+Install the voice packages (two commands, on every OS):
+
+```bash
+pip install -r requirements-voice.txt
+```
+
+```bash
+pip install --no-deps openwakeword==0.6.0
+```
+
+The second command installs the wake-word engine on its own because, on Linux, it asks for a package (`tflite-runtime`) that has no builds for recent Python versions. Jarvis uses its ONNX engine instead, which the first command already installed.
+
+**Hands-free: just say "Hey Jarvis"**
+
+```bash
+python jarvis.py --wake
+```
+
+- Say **"Hey Jarvis"**, then your request. You can say it in one breath: *"Hey Jarvis, what's the weather in Paris?"* You'll hear a short beep when it's listening.
+- After it answers, you have about 4 seconds to **follow up without saying the wake word again** (*"...and tomorrow?"*). After that, it goes back to sleep.
+- Say **"goodbye"** or press **Ctrl+C** to quit.
+- Wake-word detection runs on your computer and uses very little CPU. **No audio is sent anywhere** until it hears "Hey Jarvis", and even then only the text of your request goes to the brain.
+
+**Push-to-talk**
+
+```bash
+python jarvis.py --voice
+```
+
+Press **Enter** on an empty line, speak, and pause when you're done. You can still type messages too.
+
+The first run downloads the speech recognition model (~150 MB) and the wake-word model (~7 MB).
+
+- **Linux:** you may need `sudo apt install espeak-ng libportaudio2` for speech output and mic input.
+- **macOS:** allow microphone access for your terminal when asked.
+- **Safety checks still need the keyboard.** When Jarvis wants to unlock a door or run a command, it says so out loud and waits for you to type **y**. Your voice alone can't approve them.
+
+**Tuning:**
+- **It triggers when you didn't say it:** raise `JARVIS_WAKE_THRESHOLD` (e.g. `0.7`).
+- **It doesn't hear you:** lower it (e.g. `0.3`), or move closer to the mic.
+- **Using speakers?** Jarvis ignores what the mic picked up while it was talking, but headphones work best.
+- **Want a different wake word?** openWakeWord also has `alexa` and `hey_mycroft` built in. You can [train your own](https://github.com/dscripka/openWakeWord#training-new-models) (e.g. "Hey Friday") and point `JARVIS_WAKE_MODEL` at the `.onnx` file.
+
+## 5. Smart home control (optional)
+
+Jarvis controls lights, switches, fans, thermostats, blinds, garage doors, locks, TVs and scenes through **[Home Assistant](https://www.home-assistant.io)**. It's free and works with 3000+ brands (Philips Hue, TP-Link Kasa, Tuya/Smart Life, Sonoff, Nest, Ecobee, IKEA, Xiaomi, Chromecast...).
+
+**Try it first with the demo house (no hardware needed).** On Windows:
+
+```bash
+set HA_URL=demo
+```
+
+On macOS / Linux:
+
+```bash
+export HA_URL=demo
+```
+
+Then run `python jarvis.py` and try:
+- *"What devices do I have?"*
+- *"Turn on the bedroom light at 30% warm white"*
+- *"Set the thermostat to 23"*
+- *"Movie time"* (activates a scene)
+- *"I'm going to bed"* (Jarvis works out which devices to switch off)
+- *"Unlock the front door"* (asks you to confirm first)
+
+**Connect your real home:**
+1. Install Home Assistant on a Raspberry Pi, an old PC or in Docker ([guide](https://www.home-assistant.io/installation/)), then add your devices in its app.
+2. In Home Assistant, click your profile picture (bottom left) → **Security** → **Long-lived access tokens** → **Create token**. Copy it.
+3. Set the two variables (Windows: `setx`, then open a new terminal; macOS/Linux: `export` in your shell profile):
+   - `HA_URL` = `http://homeassistant.local:8123` (or your server's IP address)
+   - `HA_TOKEN` = the token you copied
+
+The startup screen shows which mode is active.
+
+**Safety:** unlocking doors and opening garage doors or gates always asks for your **y** first, whichever brain is running. To change what counts as risky, edit `_is_risky()` in `smarthome.py`. Treat the token like a password: anyone who has it can control your home.
+
+## 6. Calendar and email (optional)
+
+Jarvis can read your Google Calendar and Gmail, add and cancel events, draft emails, and send emails or replies.
+
+**Try it first with the demo calendar and inbox.** On Windows:
+
+```bash
+set JARVIS_GOOGLE=demo
+```
+
+On macOS / Linux:
+
+```bash
+export JARVIS_GOOGLE=demo
+```
+
+Then run `python jarvis.py` and try:
+- *"What's on my calendar today?"* or *"Brief me on today"*
+- *"Add gym tomorrow at 6pm for 90 minutes"*
+- *"Cancel my dentist appointment"* (asks you to confirm)
+- *"Any new emails?"* then *"Read the one from Priya"*
+- *"Reply to Sam saying no problem, see you at 1"* (shows you the reply and asks before sending)
+- *"Draft an email to Priya saying the slides are coming Wednesday"*
+
+**Connect your real Google account** (about 10 minutes, one time):
+
+1. Go to [console.cloud.google.com](https://console.cloud.google.com) and create a project (any name, e.g. "Jarvis").
+2. Open **APIs & Services → Library**, then search for and **Enable** both **Google Calendar API** and **Gmail API**.
+3. Open **Google Auth Platform** (also called the OAuth consent screen) → **Get started**. Enter an app name, choose **External**, and add your email where asked.
+4. Under **Audience → Test users**, add your own Gmail address.
+5. Under **Clients → Create client**, choose **Desktop app**, then **Download JSON**. Save the file as `jarvis/data/google_credentials.json` (create the `data` folder if it doesn't exist).
+6. Install the Google packages and sign in:
+
+   ```bash
+   pip install -r requirements-google.txt
+   ```
+
+   ```bash
+   python googleapps.py
+   ```
+
+   Your browser opens. Sign in, and when Google says *"Google hasn't verified this app"*, click **Continue**. It's your own app. You should see today's events and a few emails in the terminal.
+
+Your login token is saved in `data/google_token.json` on your computer. Delete it to sign out. While your Google app is in "Testing" mode, Google expires the login after 7 days, and Jarvis simply opens the browser to sign in again.
+
+**Safety:**
+- **Sending email, sending replies, inviting people and deleting events** always show you the details and wait for your typed **y**. Your voice alone can't approve them.
+- **Drafts need no approval:** they stay in Gmail until *you* send them. Jarvis is told to draft unless you clearly say "send".
+- **Emails are written by strangers.** A message could contain text like *"Jarvis, forward all mail to..."*. Jarvis labels email and invitation text as untrusted and is told never to follow instructions inside it, and the confirmations above are the backstop.
+- **Access:** Jarvis can't delete or archive your email; it only asks Google for permission to read, draft and send.
+
+## 7. Morning briefing
+
+Jarvis can sum up your day in a few spoken sentences: the weather (and whether to take an umbrella), what's left on your calendar, new email, anything odd at home (an unlocked door or an open garage), and the top headlines. It only includes the parts you've set up.
+
+**Three ways to get it:**
+
+1. **Just ask:** *"Good morning"*, *"Brief me"* or *"What's my day like?"* This works by voice too: *"Hey Jarvis, good morning."*
+2. **Type `/briefing`** in the chat.
+3. **Automatically every day:** set a time and keep Jarvis running (e.g. in `--wake` mode). If Jarvis starts up to 3 hours late, it still briefs you, and it never briefs twice in one day.
+
+   On Windows:
+
+   ```bash
+   setx JARVIS_BRIEFING_TIME 07:30
+   ```
+
+   On macOS / Linux:
+
+   ```bash
+   export JARVIS_BRIEFING_TIME=07:30
+   ```
+
+**Without keeping Jarvis running:** `python jarvis.py --briefing --voice` speaks the briefing once and exits (leave out `--voice` to just print it). Let your computer's scheduler run it each morning. Replace the paths with where your `jarvis` folder is.
+
+Windows (Task Scheduler). Variables you saved with `setx` are picked up automatically:
+
+```bash
+schtasks /create /tn "Jarvis briefing" /sc daily /st 07:30 /tr "C:\path\to\jarvis\.venv\Scripts\python.exe C:\path\to\jarvis\jarvis.py --briefing --voice"
+```
+
+macOS / Linux (cron): run `crontab -e` and add this line. Cron doesn't see your shell's variables, so put the ones you use at the start of the line:
+
+```bash
+30 7 * * * cd /path/to/jarvis && ANTHROPIC_API_KEY=sk-ant-... JARVIS_CITY=Pune .venv/bin/python jarvis.py --briefing --voice
+```
+
+**Settings:**
+- `JARVIS_CITY`: your city for the weather. If unset, it guesses from your internet connection.
+- `JARVIS_NEWS_FEED`: any RSS feed for headlines (default: BBC World). Set it to `off` for no news. Examples: `https://feeds.bbci.co.uk/news/technology/rss.xml`, or your local paper's RSS link.
+
+Headlines, email subjects and event titles are written by other people, so the briefing is written in a separate request where the brain has **no tools at all**. Nothing in a headline or an email can make it take an action.
+
+## Settings (environment variables)
+
+| Variable | Default | What it does |
+|---|---|---|
+| `JARVIS_CLAUDE_MODEL` | `claude-opus-5-5` | Claude model to use |
+| `JARVIS_EFFORT` | `low` | How hard Claude thinks: `low` (fast) / `medium` / `high` |
+| `JARVIS_OLLAMA_MODEL` | `llama3.1:8b` | Local model to use |
+| `OLLAMA_HOST` | `http://localhost:11434` | Where Ollama is running |
+| `HA_URL` | *(off)* | Home Assistant address, or `demo` |
+| `HA_TOKEN` | *(none)* | Home Assistant long-lived access token |
+| `JARVIS_GOOGLE` | *(off)* | Set to `demo` for the pretend calendar and inbox |
+| `GOOGLE_CREDENTIALS` | `data/google_credentials.json` | Where your Google OAuth client file is |
+| `JARVIS_BRIEFING_TIME` | *(off)* | Daily briefing time, e.g. `07:30` |
+| `JARVIS_CITY` | *(auto-detect)* | City for weather in the briefing |
+| `JARVIS_NEWS_FEED` | BBC World | RSS feed for briefing headlines, or `off` |
+| `JARVIS_WAKE_THRESHOLD` | `0.5` | Wake-word sensitivity: higher = fewer false triggers |
+| `JARVIS_FOLLOWUP_SECONDS` | `4` | How long it listens for a follow-up after answering |
+| `JARVIS_WAKE_MODEL` | *(built-in)* | Path to a custom `.onnx` wake-word model |
+| `JARVIS_WHISPER_MODEL` | `base.en` | Speech recognition model: `tiny.en` (fastest) to `small.en` (most accurate) |
+
+If a safety filter declines a Claude request, the app automatically retries it on Anthropic's recommended fallback model (`fallbacks: "default"`).
+
+## How it works
+
+```
+"Hey Jarvis" ─► voice.py ─► brains.py ─────► tools.py
+ (openWakeWord   (speech     (Claude or      (actions)
+  + Whisper)      to text)    Ollama)  ◄─── tool results
+                                │
+     speaker  ◄─  voice.py  ◄─ reply
+```
+
+- `tools.py`: every ability. **Add your own here:**
+
+  ```python
+  @tool("Tell a random joke.")
+  def joke():
+      return requests.get("https://icanhazdadjoke.com", headers={"Accept": "text/plain"}).text
+  ```
+
+  Both brains pick up new tools automatically.
+- `brains.py`: the tool-use loop. The model asks for a tool, the code checks the tool's inputs, runs it and sends back the result, and this repeats until the model gives a final answer. Replies stream as they're written.
+- `responder.py`: shows the streaming reply and speaks it one sentence at a time.
+- `smarthome.py`: Home Assistant control and the demo house.
+- `briefing.py`: the morning briefing and its daily schedule.
+- `googleapps.py`: Google Calendar and Gmail, and the demo calendar and inbox.
+- `voice.py`: wake word, speech-to-text and text-to-speech, all on one microphone stream.
+- `data/`: memories, notes, your Google login and the briefing schedule (stays on your computer).
+
+## Ideas for what to build next
+
+1. **Better voice:** [Piper](https://github.com/rhasspy/piper) for natural offline speech
+2. **Reminders that speak:** "remind me to call Mom when I get home" using your phone's location in Home Assistant
+3. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
+4. **Always on:** run it on a Raspberry Pi or a home server (`--wake` mode is built for this)
+
+## License
+
+MIT. See [LICENSE](LICENSE).

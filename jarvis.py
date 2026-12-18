@@ -1,0 +1,199 @@
+"""
+J.A.R.V.I.S. starter - run it with:
+
+    python jarvis.py                  # text mode, picks Claude if signed in, else Ollama
+    python jarvis.py --brain ollama   # force the local brain
+    python jarvis.py --voice          # push-to-talk: press Enter, then speak
+    python jarvis.py --wake           # hands-free: just say "Hey Jarvis"
+    python jarvis.py --briefing       # print (or with --voice, speak) today's briefing and exit
+"""
+
+import argparse
+import os
+import re
+import sys
+
+import brains
+import briefing
+import googleapps
+import smarthome
+import tools
+from responder import Responder
+
+HELP = """Commands:
+  /switch   swap between Claude and Ollama
+  /reset    forget this conversation (saved memories stay)
+  /memory   show what Jarvis remembers about you
+  /briefing hear today's briefing
+  /voice    turn spoken replies on/off (voice mode only)
+  /quit     exit"""
+
+GOODBYES = {"goodbye", "goodbye jarvis", "bye jarvis", "shut down", "stop listening", "quit", "exit"}
+
+
+def respond(brain, text, speak=None):
+    """Ask the brain, showing (and speaking) the reply as it streams in."""
+    r = Responder(speak)
+    r.finish(brain.chat(text, on_text=r.text, on_tool=r.tool))
+
+
+def is_goodbye(text):
+    return re.sub(r"[^a-z ]", "", text.lower()).strip() in GOODBYES
+
+
+def wake_loop(brain, voice, say):
+    """Hands-free mode: wait for "Hey Jarvis", answer, then allow a quick follow-up."""
+    print('\n✨ Hands-free mode. Say "Hey Jarvis" followed by your request.')
+    print('   Say "goodbye" or press Ctrl+C to quit.\n')
+    while True:
+        print('💤 Waiting for "Hey Jarvis"...')
+        score = voice.wait_for_wake_word()
+        print(f"✨ Wake word heard (confidence {score:.2f})")
+        voice.chime()
+        # don't drain: keeps "Hey Jarvis, turn on the lights" said in one breath
+        text = voice.listen(drain=False)
+
+        # keep the conversation going while the user keeps talking
+        while text:
+            print(f"🗣️  You: {text}")
+            if is_goodbye(text):
+                say("Goodbye.")
+                return
+            respond(brain, text, voice.speak)
+            # follow-up window: reply within a few seconds without saying the wake word again
+            text = voice.listen(wait_seconds=float(os.getenv("JARVIS_FOLLOWUP_SECONDS", "4")),
+                                quiet=True)
+        print("(going back to sleep)\n")
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Your personal Jarvis")
+    parser.add_argument("--brain", choices=["auto", "claude", "ollama"], default="auto")
+    parser.add_argument("--voice", action="store_true", help="push-to-talk: press Enter, then speak")
+    parser.add_argument("--wake", action="store_true", help='hands-free: say "Hey Jarvis" to talk')
+    parser.add_argument("--briefing", action="store_true",
+                        help="give today's briefing and exit (add --voice to hear it)")
+    args = parser.parse_args()
+
+    # Windows terminals sometimes can't print emoji
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+
+    brain = brains.make_brain(args.brain)
+
+    if args.briefing:  # one-off mode for Task Scheduler / cron / launchd
+        text = briefing.compose(brain)
+        print(f"\n🤖 Jarvis: {text}\n")
+        if args.voice:
+            try:
+                from voice import speak
+                speak(text)
+            except ImportError as e:
+                print(f"(can't speak: missing {e.name}; see 'Talk to it' in the README)")
+        return
+
+    voice = None
+    speak_replies = False
+    if args.voice or args.wake:
+        try:
+            from voice import Voice
+            voice = Voice(wake_word=args.wake)
+            speak_replies = True
+        except ImportError as e:
+            print(f"\nVoice needs extra packages (missing: {e.name}). See 'Talk to it' in the README.")
+            args.wake = False
+            print("Continuing in text mode.\n")
+        except Exception as e:  # no microphone, blocked permissions, failed download...
+            print(f"\nCouldn't start voice: {e}")
+            args.wake = False
+            print("Continuing in text mode.\n")
+
+    def say(text):
+        print(f"\n🤖 Jarvis: {text}\n")
+        if voice and speak_replies:
+            voice.speak(text)
+
+    # timers announce themselves out loud, and safety checks tell you to look at the keyboard
+    tools.notify = lambda msg: say(msg)
+    if voice:
+        tools.announce = lambda question: voice.speak("I need your confirmation on the keyboard. " + question)
+
+    print(f"J.A.R.V.I.S. online - brain: {brain.name} ({brain.model})")
+    print(smarthome.status_line())
+    print(googleapps.status_line())
+    # the scheduler asks for the brain each time, so /switch is respected
+    scheduled = briefing.start_scheduler(lambda: brain, say)
+    print(f"Daily briefing: {scheduled}" if scheduled else "Daily briefing: off (set JARVIS_BRIEFING_TIME=07:30 to turn it on)")
+
+    if args.wake:
+        say("Good to see you. Say hey Jarvis whenever you need me.")
+        try:
+            wake_loop(brain, voice, say)
+        except KeyboardInterrupt:
+            print("\nGoodbye.")
+        voice.close()
+        return
+
+    print(HELP)
+    if voice:
+        print("\nPress Enter (empty line) to talk, or type a message.")
+    say("Good to see you. How can I help?")
+
+    while True:
+        try:
+            text = input("> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print()
+            break
+
+        if not text and voice:
+            text = voice.listen()
+            if not text:
+                print("(didn't catch that)")
+                continue
+            print(f"🗣️  You: {text}")
+        if not text:
+            continue
+
+        command = text.lower()
+        if command in ("/quit", "/exit") or is_goodbye(text):
+            say("Goodbye.")
+            break
+        if command == "/help":
+            print(HELP)
+            continue
+        if command == "/reset":
+            brain.reset()
+            print("Conversation cleared.")
+            continue
+        if command == "/memory":
+            memories = tools.load_memories()
+            print("\n".join(f"- {m}" for m in memories) if memories else "Nothing remembered yet.")
+            continue
+        if command == "/briefing":
+            print("(gathering your briefing...)")
+            say(briefing.compose(brain))
+            continue
+        if command == "/voice":
+            speak_replies = not speak_replies
+            print(f"Spoken replies {'on' if speak_replies else 'off'}.")
+            continue
+        if command == "/switch":
+            try:
+                brain = brains.OllamaBrain() if isinstance(brain, brains.ClaudeBrain) else brains.ClaudeBrain()
+                print(f"Switched to {brain.name} ({brain.model}).")
+            except Exception as e:
+                print(f"Couldn't switch brains: {e}")
+            continue
+
+        try:
+            respond(brain, text, voice.speak if voice and speak_replies else None)
+        except KeyboardInterrupt:
+            print("\n(stopped)\n")
+
+    if voice:
+        voice.close()
+
+
+if __name__ == "__main__":
+    main()
