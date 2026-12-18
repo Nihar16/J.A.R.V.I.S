@@ -1,0 +1,276 @@
+"""
+Smart home control through Home Assistant (https://www.home-assistant.io).
+
+Home Assistant works with 3000+ brands (Philips Hue, TP-Link/Kasa, Tuya, Sonoff,
+Google Nest, Ecobee, IKEA, Xiaomi, Chromecast...), so Jarvis only has to talk to one API.
+
+Setup (see README): set two environment variables
+    HA_URL    e.g. http://homeassistant.local:8123
+    HA_TOKEN  a Long-Lived Access Token from your Home Assistant profile page
+
+No smart home yet? Set HA_URL=demo to control a pretend house and learn how it works.
+If HA_URL isn't set, these tools are not loaded at all.
+"""
+
+import copy
+import os
+
+import requests
+
+from tools import confirm, tool
+
+# Device types Jarvis is allowed to see. Add more Home Assistant domains here if you like.
+DOMAINS = ("light", "switch", "fan", "climate", "cover", "lock", "media_player",
+           "scene", "script", "sensor", "binary_sensor", "input_boolean", "vacuum")
+
+
+class HomeAssistant:
+    """Talks to a real Home Assistant server through its REST API."""
+
+    def __init__(self, url, token):
+        self.url = url.rstrip("/")
+        self.headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+
+    @staticmethod
+    def _check(r):
+        if r.status_code == 401:
+            raise PermissionError("Home Assistant rejected the token. Check HA_TOKEN.")
+        r.raise_for_status()
+
+    def states(self):
+        r = requests.get(f"{self.url}/api/states", headers=self.headers, timeout=10)
+        self._check(r)
+        return r.json()
+
+    def state(self, entity_id):
+        r = requests.get(f"{self.url}/api/states/{entity_id}", headers=self.headers, timeout=10)
+        if r.status_code == 404:
+            return None
+        self._check(r)
+        return r.json()
+
+    def call(self, domain, service, data):
+        r = requests.post(f"{self.url}/api/services/{domain}/{service}",
+                          headers=self.headers, json=data, timeout=15)
+        if r.status_code == 400:
+            raise ValueError(f"Home Assistant rejected {domain}.{service}: {r.text[:200]}")
+        self._check(r)
+
+
+class DemoHome:
+    """A pretend house with the same interface, so you can try everything without hardware."""
+
+    def __init__(self):
+        def e(entity_id, state, name, **attrs):
+            return {"entity_id": entity_id, "state": state, "attributes": {"friendly_name": name, **attrs}}
+
+        self.entities = {x["entity_id"]: x for x in [
+            e("light.living_room", "on", "Living Room Light", brightness=200, color_name="warm white"),
+            e("light.bedroom", "off", "Bedroom Light", brightness=0),
+            e("light.kitchen", "off", "Kitchen Light", brightness=0),
+            e("switch.coffee_maker", "off", "Coffee Maker"),
+            e("fan.bedroom_fan", "off", "Bedroom Fan"),
+            e("climate.thermostat", "heat", "Thermostat", temperature=21, current_temperature=19.5),
+            e("cover.garage_door", "closed", "Garage Door", device_class="garage"),
+            e("cover.living_room_blinds", "open", "Living Room Blinds"),
+            e("lock.front_door", "locked", "Front Door Lock"),
+            e("media_player.tv", "off", "Living Room TV"),
+            e("sensor.outdoor_temperature", "12.4", "Outdoor Temperature", unit_of_measurement="°C"),
+            e("binary_sensor.front_door_motion", "off", "Front Door Motion"),
+            e("scene.movie_night", "scening", "Movie Night"),
+        ]}
+
+    def states(self):
+        return copy.deepcopy(list(self.entities.values()))
+
+    def state(self, entity_id):
+        return copy.deepcopy(self.entities.get(entity_id))
+
+    def call(self, domain, service, data):
+        ids = data["entity_id"]
+        for entity_id in ids if isinstance(ids, list) else [ids]:
+            ent = self.entities.get(entity_id)
+            if not ent:
+                raise ValueError(f"No such entity: {entity_id}")
+            a = ent["attributes"]
+            if domain == "scene" and entity_id == "scene.movie_night":
+                self.entities["light.living_room"].update(state="on")
+                self.entities["light.living_room"]["attributes"].update(brightness=40)
+                self.entities["media_player.tv"]["state"] = "on"
+                self.entities["cover.living_room_blinds"]["state"] = "closed"
+            elif service == "toggle":
+                ent["state"] = {"on": "off", "off": "on", "open": "closed", "closed": "open"}.get(ent["state"], ent["state"])
+            elif service in ("turn_on", "turn_off"):
+                ent["state"] = "on" if service == "turn_on" else "off"
+                if "brightness_pct" in data:
+                    a["brightness"] = round(data["brightness_pct"] * 2.55)
+                if "color_name" in data:
+                    a["color_name"] = data["color_name"]
+                if "color_temp_kelvin" in data:
+                    a["color_name"] = "warm white" if data["color_temp_kelvin"] < 4000 else "cool white"
+            elif service in ("open_cover", "close_cover"):
+                ent["state"] = "open" if service == "open_cover" else "closed"
+            elif service in ("lock", "unlock"):
+                ent["state"] = service + "ed"
+            elif service == "set_temperature":
+                a["temperature"] = data["temperature"]
+        print(f"   🏠 [demo] {domain}.{service} {data}")
+
+
+def _connect():
+    url, token = os.getenv("HA_URL", ""), os.getenv("HA_TOKEN", "")
+    if url.lower() == "demo":
+        return DemoHome()
+    if url and token:
+        return HomeAssistant(url, token)
+    return None
+
+
+home = _connect()
+
+
+def _name(ent):
+    return ent["attributes"].get("friendly_name", ent["entity_id"])
+
+
+def _describe(ent):
+    a = ent["attributes"]
+    text = f"{_name(ent)} ({ent['entity_id']}): {ent['state']}{a.get('unit_of_measurement', '')}"
+    extras = []
+    if a.get("brightness"):
+        extras.append(f"brightness {round(a['brightness'] / 2.55)}%")
+    if a.get("color_name"):
+        extras.append(a["color_name"])
+    if "temperature" in a:
+        extras.append(f"set to {a['temperature']}°")
+    if "current_temperature" in a:
+        extras.append(f"currently {a['current_temperature']}°")
+    return text + (f" [{', '.join(extras)}]" if extras else "")
+
+
+def _resolve(device, domains=DOMAINS):
+    """Accept an entity id ('light.bedroom') or a spoken name ('bedroom light').
+    `domains` limits the search to device types that make sense for the action."""
+    if "." in device and " " not in device:
+        ent = home.state(device)
+        if ent:
+            return ent
+    words = device.lower().replace("_", " ").split()
+    matches = [ent for ent in home.states() if ent["entity_id"].split(".")[0] in domains
+               and all(w in (_name(ent) + " " + ent["entity_id"]).lower().replace("_", " ") for w in words)]
+    exact = [m for m in matches if _name(m).lower() == device.lower()]
+    if len(exact) == 1:
+        return exact[0]
+    if len(matches) == 1:
+        return matches[0]
+    if not matches:
+        raise ValueError(f"No device matches '{device}'. Use list_devices to see what's available.")
+    raise ValueError(f"'{device}' could mean: " + ", ".join(m["entity_id"] for m in matches[:8]) + ". Be more specific.")
+
+
+def _is_risky(ent, action):
+    """Actions that affect home security need a human 'yes' first."""
+    entity_id = ent["entity_id"]
+    if entity_id.startswith("lock.") and action == "unlock":
+        return True
+    if entity_id.startswith("cover.") and action in ("open", "toggle"):
+        return ent["attributes"].get("device_class") in ("garage", "gate", "door") or "garage" in entity_id
+    return False
+
+
+if home is not None:
+
+    @tool("List smart home devices and their current state. Use this to find device names before controlling them.",
+          {"filter": {"type": "string",
+                      "description": "Optional word to filter by, e.g. 'light', 'bedroom', 'sensor'. Leave out to list everything."}},
+          optional=("filter",))
+    def list_devices(filter=""):
+        ents = [x for x in home.states() if x["entity_id"].split(".")[0] in DOMAINS]
+        if filter:
+            f = filter.lower()
+            ents = [x for x in ents if f in (x["entity_id"] + " " + _name(x)).lower()]
+        if not ents:
+            return "No matching devices."
+        lines = sorted(_describe(x) for x in ents)
+        more = f"\n...and {len(lines) - 60} more (use a filter)" if len(lines) > 60 else ""
+        return "\n".join(lines[:60]) + more
+
+    @tool("Get the current state of one device or sensor.",
+          {"device": {"type": "string", "description": "Device name or entity id, e.g. 'kitchen light' or 'sensor.outdoor_temperature'."}})
+    def device_status(device):
+        return _describe(_resolve(device))
+
+    @tool("Turn a device on/off, open/close blinds or garage doors, lock/unlock doors, or activate a scene.",
+          {"device": {"type": "string", "description": "Device name or entity id."},
+           "action": {"type": "string", "enum": ["on", "off", "toggle", "open", "close", "lock", "unlock", "activate"],
+                      "description": "What to do."}})
+    def control_device(device, action):
+        if action in ("lock", "unlock"):
+            candidates = ("lock",)
+        elif action in ("open", "close"):
+            candidates = ("cover",)
+        else:  # anything controllable (sensors can only be read)
+            candidates = tuple(d for d in DOMAINS if d not in ("sensor", "binary_sensor"))
+        try:
+            ent = _resolve(device, candidates)
+        except ValueError:
+            ent = _resolve(device)  # fall back so we can explain why it can't be controlled
+        entity_id = ent["entity_id"]
+        domain = entity_id.split(".")[0]
+        service = {
+            "cover": {"open": "open_cover", "close": "close_cover", "on": "open_cover", "off": "close_cover", "toggle": "toggle"},
+            "lock": {"lock": "lock", "unlock": "unlock", "on": "lock", "off": "unlock"},
+            "scene": {"activate": "turn_on", "on": "turn_on"},
+            "script": {"activate": "turn_on", "on": "turn_on"},
+            "vacuum": {"on": "start", "activate": "start", "off": "return_to_base"},
+        }.get(domain, {"on": "turn_on", "off": "turn_off", "toggle": "toggle", "activate": "turn_on"}).get(action)
+        if domain in ("sensor", "binary_sensor"):
+            return f"{_name(ent)} is a sensor; it can only be read, not controlled."
+        if not service:
+            return f"Can't '{action}' a {domain} device."
+        if _is_risky(ent, action) and not confirm(f"Jarvis wants to {action} {_name(ent)}. Allow?"):
+            return "The user declined, so nothing was changed."
+        home.call(domain, service, {"entity_id": entity_id})
+        verb = {"on": "turned on", "off": "turned off", "toggle": "toggled", "open": "opened", "close": "closed",
+                "lock": "locked", "unlock": "unlocked", "activate": "activated"}[action]
+        return f"Done: {verb} {_name(ent)}."
+
+    @tool("Set a light's brightness and/or color.",
+          {"device": {"type": "string", "description": "Light name or entity id."},
+           "brightness_percent": {"type": "integer", "description": "0-100. Optional."},
+           "color": {"type": "string", "description": "A color name like 'red', 'blue', 'warm white'. Optional."}},
+          optional=("brightness_percent", "color"))
+    def set_light(device, brightness_percent=None, color=None):
+        ent = _resolve(device, ("light",))
+        if not ent["entity_id"].startswith("light."):
+            return f"{_name(ent)} is not a light."
+        data = {"entity_id": ent["entity_id"]}
+        if brightness_percent is not None:
+            data["brightness_pct"] = max(0, min(100, int(brightness_percent)))
+        if color:
+            name = color.lower().replace(" ", "")
+            if name in ("warmwhite", "coolwhite", "daylight"):  # whites are color temperatures, not color names
+                data["color_temp_kelvin"] = 2700 if name == "warmwhite" else 6000
+            else:
+                data["color_name"] = name  # any CSS color name: red, blue, orange, purple...
+        home.call("light", "turn_on", data)
+        changes = ([f"{data['brightness_pct']}% brightness"] if "brightness_pct" in data else []) + ([color.lower()] if color else [])
+        return f"Set {_name(ent)} to {' and '.join(changes) or 'on'}."
+
+    @tool("Set a thermostat's target temperature.",
+          {"device": {"type": "string", "description": "Thermostat name or entity id."},
+           "temperature": {"type": "number", "description": "Target temperature in the home's units."}})
+    def set_temperature(device, temperature):
+        ent = _resolve(device, ("climate",))
+        if not ent["entity_id"].startswith("climate."):
+            return f"{_name(ent)} is not a thermostat."
+        home.call("climate", "set_temperature", {"entity_id": ent["entity_id"], "temperature": temperature})
+        return f"{_name(ent)} set to {temperature}°."
+
+
+def status_line():
+    if isinstance(home, DemoHome):
+        return "Smart home: DEMO house (set HA_URL and HA_TOKEN to use your real one)"
+    if home:
+        return f"Smart home: Home Assistant at {home.url}"
+    return "Smart home: off (set HA_URL=demo to try it)"
