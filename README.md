@@ -7,7 +7,7 @@ A personal AI assistant you can type or talk to. It runs on Windows, macOS and L
 
 ## What it can do
 
-It can brief you every morning, control your smart home, manage your calendar and email, tell the time, check the weather, look things up on Wikipedia, open websites and apps, set timers and spoken reminders, take notes, report your computer's status, remember facts about you between sessions, and run terminal commands. It asks you before running each command.
+It can brief you every morning, control your smart home, manage your calendar and email, tell the time, check the weather, look things up on Wikipedia, open websites and apps, set timers and spoken reminders, take notes, report your computer's status, remember facts about you between sessions, run terminal commands, and answer your texts on Telegram when you're out. It asks you before running each command.
 
 ## 1. Install
 
@@ -477,6 +477,35 @@ Then it goes like this:
 - **One try per request.** After 3 wrong PINs within 10 minutes, PIN approval locks for 10 minutes.
 - **Anyone nearby can hear you say it**, so pick something that isn't your bank PIN, and change it if a guest overhears. If that's a concern for your front door, leave the PIN unset: risky actions then need the keyboard, or are refused in always-on mode.
 
+## 12. Text Jarvis from your phone (Telegram)
+
+Message Jarvis from anywhere: *"Did I leave the garage open?"*, *"Turn the heating up, I'm on my way"*, *"Remind me to call Mom at 6."* It's the same Jarvis, with the same smart home, calendar, memories and reminders.
+
+1. **Make a bot:** in Telegram, message **@BotFather**, send `/newbot`, pick a name, and copy the token it gives you.
+2. **Give Jarvis the token:**
+
+   ```bash
+   JARVIS_TELEGRAM_TOKEN=123456789:AAE...
+   ```
+
+3. **Find your user ID:** run Jarvis, and message your new bot. It answers that it only talks to people it knows, and tells you your Telegram user ID.
+4. **Allow yourself** (and anyone else, separated by commas), then restart Jarvis:
+
+   ```bash
+   JARVIS_TELEGRAM_USERS=123456789
+   ```
+
+**Where it runs:**
+- **With the voice:** when `JARVIS_TELEGRAM_TOKEN` is set, `python jarvis.py` (and the Raspberry Pi service) answers Telegram too. Add `JARVIS_TELEGRAM_REMINDERS=1` to also get every reminder as a message on your phone.
+- **On its own,** with no microphone: `python telegram_bot.py`. Reminders then come only as messages.
+- Run it in **one place only**, since Telegram sends each message to just one of them. With a Jarvis in every room, put it on the main one.
+
+**Safety:**
+- **Only the user IDs in `JARVIS_TELEGRAM_USERS` can use it.** Everyone else gets the refusal, and nothing they write reaches the AI.
+- **Risky actions** (unlocking, sending email, running commands) **are refused** in Telegram, unless you've set `JARVIS_VOICE_PIN`. Then Jarvis asks for the PIN in the chat and deletes your message with it straight away. They're never approved by someone at home typing "y" or saying the PIN.
+- It only makes outgoing connections to Telegram, so you don't need to open any ports on your router. Telegram's servers do see your messages, so don't text it anything you wouldn't put in a Telegram chat.
+- **Chat commands:** `/reset` starts a new conversation, and `/memory` shows what Jarvis remembers.
+
 ## Settings (environment variables)
 
 | Variable | Default | What it does |
@@ -516,6 +545,9 @@ Then it goes like this:
 | `JARVIS_FOLLOW_ME` | *(off)* | `1` to start with music following you from room to room |
 | `JARVIS_PHONE_NOTIFY` | *(off)* | Home Assistant notify service to also send place reminders to your phone, e.g. `mobile_app_pixel_8` |
 | `JARVIS_WEB_TOKEN` | *(none)* | Web dashboard: token every chat message must carry |
+| `JARVIS_TELEGRAM_TOKEN` | *(none)* | Your Telegram bot's token, from @BotFather |
+| `JARVIS_TELEGRAM_USERS` | *(none)* | Telegram user IDs allowed to use it, e.g. `123456789,987654321` |
+| `JARVIS_TELEGRAM_REMINDERS` | *(off)* | `1` to also send reminders to Telegram when running with the voice |
 | `JARVIS_WEB_HOST` | `127.0.0.1` | Web dashboard: address to listen on (`0.0.0.0` = your whole network) |
 | `JARVIS_WEB_PORT` | `8000` | Web dashboard: port |
 
@@ -556,13 +588,14 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `reminders.py`: saved reminders (by time or place) and the background check that says them when they're due.
 - `approval.py`: approving risky actions with a spoken PIN.
 - `webserver.py`: serves the web dashboard and answers its chat with the same brain.
+- `telegram_bot.py`: answers your Telegram messages with the same brain and tools.
 - `web/`: the web dashboard (plain HTML, CSS and JavaScript) and its Docker setup.
 - `pi/`: the Raspberry Pi installer, background service, settings template and audio check.
 - `data/`: memories, notes, reminders, voices, your Google login and the briefing schedule (stays on your computer).
 
 ## Ideas for what to build next
 
-1. **Text Jarvis from your phone:** a Telegram bot that uses the same brain, memories and reminders when you're out
+1. **Voice notes on Telegram:** transcribe voice messages with the same Whisper model, and reply with Piper as a voice note
 2. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
 3. **Know who's talking:** recognize each family member's voice, so only you can approve risky actions
 
