@@ -1,0 +1,5 @@
+# written by the agents at runtime
+data/news.json
+data/stats.json
+# Piper voice files downloaded by the tts container
+voices/

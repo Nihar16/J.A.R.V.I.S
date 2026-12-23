@@ -1,6 +1,6 @@
 # J.A.R.V.I.S.
 
-A personal AI assistant you can type or talk to. It runs on Windows, macOS and Linux, or always-on on a [Raspberry Pi](#8-always-on-raspberry-pi), and can use either brain:
+A personal AI assistant you can type or talk to. It runs on Windows, macOS and Linux, or always-on on a [Raspberry Pi](#8-always-on-raspberry-pi), has a [web dashboard](#9-web-dashboard) for any browser, and can use either brain:
 
 - **Claude** (cloud): the smartest option, with a small cost per message
 - **Ollama** (local): free and private, runs on your own computer
@@ -332,6 +332,36 @@ Say **"Hey Jarvis"**. From now on it starts by itself whenever the Pi turns on.
 - **Slow to answer on a Pi 4:** set `JARVIS_WHISPER_MODEL=tiny.en` and `JARVIS_PIPER_VOICE=en_GB-alan-low` in `jarvis.env`.
 - **"Device busy" in check_audio:** stop the service first (`systemctl --user stop jarvis`). Only one program can use a USB microphone at a time.
 
+## 9. Web dashboard
+
+A browser dashboard for Jarvis, in the `web/` folder: a chat you can type or talk to, a reactor core that reacts while Jarvis works, world news on a map, system resources, approvals, a boot screen and a holographic look. It works on computers, tablets and phones, and can be installed like an app. It loads nothing from the internet.
+
+Start it from the `jarvis` folder, with your virtual environment active:
+
+```bash
+python webserver.py
+```
+
+Then open http://localhost:8000. The chat uses the same brain, tools and memory as `jarvis.py`.
+
+To use it from your phone or another computer on your network, set a token first, then listen on all addresses. On macOS / Linux:
+
+```bash
+export JARVIS_WEB_TOKEN=pick-a-long-random-phrase
+```
+
+```bash
+python webserver.py --host 0.0.0.0
+```
+
+On Windows use `set JARVIS_WEB_TOKEN=pick-a-long-random-phrase` instead of `export`. Put the same phrase in `web/js/config.js` as `apiToken`, then open `http://<this-computer's-ip>:8000`. Anyone who can load the page can read the token, so keep it on your home network.
+
+**Safety:** nobody can type "y" in a browser tab, so actions that need approval on the keyboard, such as terminal commands, are refused, the same as in always-on mode.
+
+**Voice in the browser:** the mic uses Chrome's or Edge's own speech recognition and only works on `localhost` or `https://`. Spoken replies use the browser's voices, or Piper with the Docker setup.
+
+**Docker (live news, real system stats, Piper voice):** the `web/` folder also has a Docker setup for a home server. Run `python webserver.py --host 0.0.0.0` on that server, then `docker compose up -d --build` inside `web/`, and open `http://<server-ip>:8080`. See [web/README.md](web/README.md).
+
 ## Settings (environment variables)
 
 | Variable | Default | What it does |
@@ -357,6 +387,9 @@ Say **"Hey Jarvis"**. From now on it starts by itself whenever the Pi turns on.
 | `JARVIS_BRAIN` | `auto` | Which brain to start with: `auto`, `claude` or `ollama` (same as `--brain`) |
 | `JARVIS_MIC` | *(default)* | Microphone: a device number or part of its name (`python -m sounddevice` lists them) |
 | `JARVIS_SPEAKER` | *(default)* | Speaker, chosen the same way |
+| `JARVIS_WEB_TOKEN` | *(none)* | Web dashboard: token every chat message must carry |
+| `JARVIS_WEB_HOST` | `127.0.0.1` | Web dashboard: address to listen on (`0.0.0.0` = your whole network) |
+| `JARVIS_WEB_PORT` | `8000` | Web dashboard: port |
 
 If a safety filter declines a Claude request, the app automatically retries it on Anthropic's recommended fallback model (`fallbacks: "default"`).
 
@@ -388,6 +421,8 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `voice.py`: wake word and speech-to-text, on one microphone stream.
 - `tts.py`: Jarvis's voice (Piper, or the built-in system voice as a backup).
 - `audio.py`: chooses the microphone and speaker, and converts sample rates for devices that need it.
+- `webserver.py`: serves the web dashboard and answers its chat with the same brain.
+- `web/`: the web dashboard (plain HTML, CSS and JavaScript) and its Docker setup.
 - `pi/`: the Raspberry Pi installer, background service, settings template and audio check.
 - `data/`: memories, notes, voices, your Google login and the briefing schedule (stays on your computer).
 
