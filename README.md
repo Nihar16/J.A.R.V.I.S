@@ -513,6 +513,51 @@ Message Jarvis from anywhere: *"Did I leave the garage open?"*, *"Turn the heati
 - It only makes outgoing connections to Telegram, so you don't need to open any ports on your router. Telegram's servers do see your messages, so don't text it anything you wouldn't put in a Telegram chat.
 - **Chat commands:** `/reset` starts a new conversation, and `/memory` shows what Jarvis remembers.
 
+## 13. Talk to Jarvis on Discord
+
+The same Jarvis in a Discord direct message, or in a channel of your server when you @mention it.
+
+1. **Install the Discord library:**
+
+   ```bash
+   pip install -r requirements-discord.txt
+   ```
+
+2. **Make a bot:**
+   - Open the [Discord developer portal](https://discord.com/developers/applications), choose **New Application**, and give it a name.
+   - Under **Bot**, choose **Reset Token** and copy the token.
+   - You don't need to turn on any of the "Privileged Gateway Intents".
+3. **Give Jarvis the token,** then start Jarvis:
+
+   ```bash
+   JARVIS_DISCORD_TOKEN=MTIz...
+   ```
+
+4. **Add the bot to a server:** Jarvis prints a link that does this. A private server with just you is fine. You need to share a server with the bot to send it direct messages.
+5. **Find your user ID:** message the bot. It answers that it only talks to people it knows, and tells you your Discord user ID.
+6. **Allow yourself** (and anyone else, separated by commas), then restart Jarvis:
+
+   ```bash
+   JARVIS_DISCORD_USERS=123456789012345678
+   ```
+
+**Where it runs:**
+- **With the voice:** when `JARVIS_DISCORD_TOKEN` is set, `python jarvis.py` (and the Raspberry Pi service) answers on Discord too. Add `JARVIS_DISCORD_REMINDERS=1` to also get every reminder as a direct message.
+- **On its own:** `python discord_bot.py`. Reminders then come only as direct messages.
+- **In one place only.** With a Jarvis in every room, run it on the main one.
+- **Starting up:** if Discord can't be reached (say, before the Wi-Fi is up), Jarvis keeps trying every 30 seconds.
+
+**Safety:**
+- **Only the user IDs in `JARVIS_DISCORD_USERS` can use it.** In a server, Jarvis only reads messages that @mention it. Nobody else's messages reach the AI, even in a channel Jarvis is in.
+- **Risky actions** (unlocking, sending email, running commands) **are refused**, unless you've set `JARVIS_VOICE_PIN`.
+  - With a PIN set, Jarvis shows **Enter PIN** and **No** buttons. Only the person who asked can press them.
+  - The PIN goes in a **private pop-up**, so it never appears in the chat, even in a server channel.
+  - If you type the PIN in the chat instead, Jarvis cancels and asks you to delete that message.
+  - The 3-wrong-tries lockout counts across all your Discord chats.
+  - Risky actions are never approved by someone at home typing "y" or saying the PIN.
+- **No open ports:** Jarvis only connects out to Discord, so there's nothing to open on your router. Discord's servers do see your messages.
+- **Chat commands:** `!reset` starts a new conversation, `!memory` shows what Jarvis remembers, and `!help` explains itself.
+
 ## Settings (environment variables)
 
 | Variable | Default | What it does |
@@ -552,6 +597,9 @@ Message Jarvis from anywhere: *"Did I leave the garage open?"*, *"Turn the heati
 | `JARVIS_FOLLOW_ME` | *(off)* | `1` to start with music following you from room to room |
 | `JARVIS_PHONE_NOTIFY` | *(off)* | Home Assistant notify service to also send place reminders to your phone, e.g. `mobile_app_pixel_8` |
 | `JARVIS_WEB_TOKEN` | *(none)* | Web dashboard: token every chat message must carry |
+| `JARVIS_DISCORD_TOKEN` | *(none)* | Your Discord bot's token, from the developer portal |
+| `JARVIS_DISCORD_USERS` | *(none)* | Discord user IDs allowed to use it, e.g. `123456789012345678` |
+| `JARVIS_DISCORD_REMINDERS` | *(off)* | `1` to also send reminders as Discord direct messages when running with the voice |
 | `JARVIS_TELEGRAM_TOKEN` | *(none)* | Your Telegram bot's token, from @BotFather |
 | `JARVIS_TELEGRAM_USERS` | *(none)* | Telegram user IDs allowed to use it, e.g. `123456789,987654321` |
 | `JARVIS_TELEGRAM_REMINDERS` | *(off)* | `1` to also send reminders to Telegram when running with the voice |
@@ -595,6 +643,7 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `audio.py`: chooses the microphone and speaker, and converts sample rates for devices that need it.
 - `reminders.py`: saved reminders (by time or place) and the background check that says them when they're due.
 - `approval.py`: approving risky actions with a spoken PIN.
+- `discord_bot.py`: answers you on Discord, with the PIN in a private pop-up.
 - `webserver.py`: serves the web dashboard and answers its chat with the same brain.
 - `telegram_bot.py`: answers your Telegram messages with the same brain and tools.
 - `voicenotes.py`: understands Telegram voice messages and makes voice-note replies.
