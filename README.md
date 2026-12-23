@@ -506,6 +506,17 @@ Message Jarvis from anywhere: *"Did I leave the garage open?"*, *"Turn the heati
 - It only makes outgoing connections to Telegram, so you don't need to open any ports on your router. Telegram's servers do see your messages, so don't text it anything you wouldn't put in a Telegram chat.
 - **Chat commands:** `/reset` starts a new conversation, and `/memory` shows what Jarvis remembers.
 
+## Run the tests
+
+The tests check the safety rules (risky actions ask first, and nothing happens when the answer is no or nobody can answer), the checks on the AI's tool inputs, and the demo house and inbox. They need no API keys, internet, microphone or speakers:
+
+```
+pip install pytest
+python -m pytest
+```
+
+They also run on Windows, macOS and Linux for every pull request (see `.github/workflows/tests.yml`).
+
 ## Settings (environment variables)
 
 | Variable | Default | What it does |
