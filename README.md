@@ -374,7 +374,22 @@ JARVIS_ROOM=kitchen
 
 - **It answers from the room you're in,** and *"turn on the light"*, *"close the blinds"* or *"play some music here"* mean that room's devices. Use the room's name from Home Assistant (**Settings > Areas, labels & zones**) and put your devices in their rooms there. The startup screen shows how many devices it found in its room.
 - **Only one answers.** When the kitchen and the living room both hear "Hey Jarvis", they check with each other over your home network, and only the one that heard you loudest answers. This adds about a third of a second. It needs nothing set up, as long as they're on the same network. If the wrong room keeps answering because its microphone is louder, set `JARVIS_MULTIROOM_BOOST=0.7` on that one (or above 1 on a quieter one).
-- **Each one has its own memory and reminders.** A reminder is spoken in the room where you set it, and something you tell the kitchen Jarvis to remember isn't known in the bedroom.
+- **Share one memory between them (recommended):** pick one Jarvis that's always on as the main one, then put the same long random phrase on all of them. On the main one:
+
+  ```bash
+  JARVIS_SHARE=1
+  JARVIS_SHARE_TOKEN=pick-a-long-random-phrase
+  ```
+
+  On every other one (use the main one's address; `hostname -I` on it shows its IP):
+
+  ```bash
+  JARVIS_MAIN=http://192.168.1.20:8765
+  JARVIS_SHARE_TOKEN=pick-a-long-random-phrase
+  ```
+
+  Now something you tell the kitchen Jarvis to remember is known in every room, and *"What reminders do I have?"* lists them all. Each reminder is still said in the room where you set it. If that room's Jarvis is off, the main one says it after a minute instead. Only memories and reminders are shared, and only with the token, but it's sent unencrypted, so use it on your home network only. Reminders and memories a room had before stay in its own `data/` folder and aren't used.
+- **Without sharing, each one has its own memory and reminders.** A reminder is spoken in the room where you set it, and something you tell the kitchen Jarvis to remember isn't known in the bedroom.
 - The coordination sends a tiny message (room name and loudness, never audio) on UDP port 50505 on your network only. Set `JARVIS_MULTIROOM=0` to turn it off.
 
 ## 9. Web dashboard
@@ -495,6 +510,9 @@ Then it goes like this:
 | `JARVIS_ROOM` | *(none)* | The room this Jarvis is in, e.g. `kitchen`, when you have one in several rooms |
 | `JARVIS_MULTIROOM_BOOST` | `1` | With several Jarvises: lower to make this one answer less often, raise to make it answer more |
 | `JARVIS_MULTIROOM` | `1` | `0` turns off the coordination between rooms |
+| `JARVIS_SHARE` | *(off)* | `1` on the main Jarvis to share its memories and reminders with the other rooms |
+| `JARVIS_MAIN` | *(none)* | On the other Jarvises: the main one's address, e.g. `http://192.168.1.20:8765` |
+| `JARVIS_SHARE_TOKEN` | *(none)* | The same long random phrase on every Jarvis, for sharing |
 | `JARVIS_FOLLOW_ME` | *(off)* | `1` to start with music following you from room to room |
 | `JARVIS_PHONE_NOTIFY` | *(off)* | Home Assistant notify service to also send place reminders to your phone, e.g. `mobile_app_pixel_8` |
 | `JARVIS_WEB_TOKEN` | *(none)* | Web dashboard: token every chat message must carry |
@@ -529,6 +547,7 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `music.py`: music on the house's speakers through Music Assistant.
 - `rooms.py`: follow me: which room you're in, from motion sensors or `JARVIS_ROOM`, and moving the music with you.
 - `multiroom.py`: with a Jarvis in several rooms, only the one that heard you best answers.
+- `sharing.py`: one Jarvis keeps the memories and reminders for all the rooms.
 - `briefing.py`: the morning briefing and its daily schedule.
 - `googleapps.py`: Google Calendar and Gmail, and the demo calendar and inbox.
 - `voice.py`: wake word and speech-to-text, on one microphone stream.
@@ -543,7 +562,7 @@ If a safety filter declines a Claude request, the app automatically retries it o
 
 ## Ideas for what to build next
 
-1. **Shared memory between rooms:** one Jarvis keeps the memories and reminders, and the others in the house use them
+1. **Text Jarvis from your phone:** a Telegram bot that uses the same brain, memories and reminders when you're out
 2. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
 3. **Know who's talking:** recognize each family member's voice, so only you can approve risky actions
 

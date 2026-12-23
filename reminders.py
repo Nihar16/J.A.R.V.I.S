@@ -16,6 +16,7 @@ import time
 
 import requests
 
+import sharing
 import smarthome
 import tools
 from tools import DATA_DIR, tool
@@ -72,9 +73,14 @@ def _describe(item, now=None):
         else:
             when = f"you get to {item['place_name']}" if you else f"{item['person_name']} gets to {item['place_name']}"
         repeat = " (every time)" if item["repeat"] != "none" else ""
-        return f"#{item['id']} when {when}: {item['text']}{repeat}"
+        return f"#{item['id']} when {when}: {item['text']}{repeat}{_in_room(item)}"
     repeat = "" if item["repeat"] == "none" else f" (repeats {item['repeat']})"
-    return f"#{item['id']} {_fmt(_due(item), now)}: {item['text']}{repeat}"
+    return f"#{item['id']} {_fmt(_due(item), now)}: {item['text']}{repeat}{_in_room(item)}"
+
+
+def _in_room(item):
+    """With shared memory, say which room a reminder will be said in."""
+    return f" [said in the {item['room']}]" if sharing.active and item.get("room") else ""
 
 
 def next_time(when, repeat, now):
@@ -138,6 +144,9 @@ def set_reminder(text, at=None, minutes_from_now=None, repeat="none"):
 
 
 def _add(item):
+    room = sharing.request_room()  # with shared memory: say it in the room where it was set
+    if room:
+        item["room"] = room
     with _lock:
         items = _load()
         item = {"id": max([i["id"] for i in items], default=0) + 1, **item}
@@ -180,6 +189,8 @@ def cancel_reminder(which):
 # ---------------------------------------------------------------- for the morning briefing
 
 def today_section():
+    if sharing.active and sharing.role == "satellite":
+        return sharing._shared_today()
     now = dt.datetime.now()
     with _lock:
         items = sorted((i for i in _timed(_load()) if _due(i).date() == now.date() and _due(i) > now), key=_due)
@@ -207,14 +218,15 @@ def check(now=None):
                 continue
             if now - when <= LATE_LIMIT:
                 late = now - when > dt.timedelta(minutes=5)
-                said.append(f"Reminder{' from ' + _fmt(when, now) if late else ''}: {item['text']}")
+                said.append((f"Reminder{' from ' + _fmt(when, now) if late else ''}: {item['text']}",
+                             item.get("room")))
             if item["repeat"] != "none":
                 keep.append({**item, "due": next_time(when, item["repeat"], now).isoformat(timespec="minutes")})
         if keep != items:
             _save(keep)
-    for message in said:  # outside the lock: speaking takes a while
-        tools.notify(message)
-    return said
+    for message, room in said:  # outside the lock: speaking takes a while
+        sharing.deliver(message, room)
+    return [message for message, room in said]
 
 
 def start_scheduler():
@@ -340,7 +352,7 @@ def check_places():
                     arrived = item["event"] == "arrive" and new == item["place"]
                     left = item["event"] == "leave" and old == item["place"]
                     if arrived or left:
-                        said.append(_say_place(item))
+                        said.append((_say_place(item), item.get("room")))
                         if item["repeat"] == "none":
                             continue
             keep.append(item)
@@ -350,10 +362,10 @@ def check_places():
     PLACE_STATE_FILE.write_text(json.dumps({**before, **{p: s for p, s in now.items()
                                                          if s and s not in ("unknown", "unavailable")}}),
                                 encoding="utf-8")
-    for message in said:
-        tools.notify(message)
+    for message, room in said:
+        sharing.deliver(message, room)
         _push_to_phone(message)
-    return said
+    return [message for message, room in said]
 
 
 if smarthome.home is not None:

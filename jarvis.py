@@ -21,6 +21,7 @@ import googleapps
 import multiroom
 import reminders
 import rooms
+import sharing
 import smarthome
 import tools
 from responder import Responder
@@ -168,7 +169,11 @@ def main():
     if rooms.status_line():
         print(rooms.status_line())
     print(googleapps.status_line())
-    print(reminders.start_scheduler())
+    shared = sharing.start()  # shared memory between rooms, if set up
+    if shared:
+        print(shared)
+    if not (sharing.active and sharing.role == "satellite"):  # the main Jarvis keeps the reminders
+        print(reminders.start_scheduler())
     if args.wake:
         print("Risky actions: approve by saying your PIN" if tools.approve else
               "Risky actions: refused (set JARVIS_VOICE_PIN to approve them by voice)" if args.always_on else
