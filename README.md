@@ -341,6 +341,19 @@ Ask for a reminder the way you'd ask a person, and Jarvis says it out loud when 
 - *"Every weekday at 8, remind me to take my pills."* (repeats can be daily, weekdays or weekly)
 - *"What reminders do I have?"* / *"Cancel the pills reminder."*
 
+**By place** (needs [Home Assistant](#5-smart-home-control-optional)):
+
+- *"Remind me to take the bins out when I get home."*
+- *"When I leave work, remind me to buy milk."* Add *"every time"* to keep it.
+- *"When Sam gets home, remind me to start dinner."*
+
+This uses your phone's location, through the free [Home Assistant Companion app](https://companion.home-assistant.io/) (iPhone and Android). Once it's installed and signed in, Home Assistant knows whether you're home, out, or in a zone like Work or Gym. Add places under **Settings > Areas, labels & zones > Zones**.
+
+- **Which person is you:** if more than one person is set up in Home Assistant, set `JARVIS_PERSON` to yours, e.g. `person.sam` (see **Settings > People**).
+- **Get it on your phone too:** Jarvis speaks the reminder at home, which isn't much use for "when I leave work". Set `JARVIS_PHONE_NOTIFY` to your phone's notify service, e.g. `mobile_app_pixel_8` (find it in Home Assistant under **Developer tools > Actions**, by typing `notify.`). Place reminders then also pop up on your phone.
+- **Arriving while Jarvis was off still counts:** it remembers where everyone was, and gives the reminder when it starts again.
+- **Try it without a phone:** with the demo house (`HA_URL=demo`), set a reminder, then type `/pretend home` (or `work`, `gym`, `away`) to pretend you've moved.
+
 Reminders are saved in `data/reminders.json`, so they survive restarts. If Jarvis was off when one was due, it gives it when it starts again (*"Reminder from today at 6:00 PM: call Mom"*), unless it's more than 12 hours late. Today's remaining reminders are also part of the morning briefing. Short timers (*"a 10 minute timer"*) still work as before, but they're forgotten if Jarvis restarts.
 
 ## 10. Approve risky actions by voice
@@ -400,6 +413,8 @@ Then it goes like this:
 | `JARVIS_MIC` | *(default)* | Microphone: a device number or part of its name (`python -m sounddevice` lists them) |
 | `JARVIS_SPEAKER` | *(default)* | Speaker, chosen the same way |
 | `JARVIS_VOICE_PIN` | *(off)* | 4 to 8 digits to approve risky actions by voice in hands-free mode |
+| `JARVIS_PERSON` | *(the only person)* | Your person in Home Assistant, e.g. `person.sam`, for place reminders |
+| `JARVIS_PHONE_NOTIFY` | *(off)* | Home Assistant notify service to also send place reminders to your phone, e.g. `mobile_app_pixel_8` |
 
 If a safety filter declines a Claude request, the app automatically retries it on Anthropic's recommended fallback model (`fallbacks: "default"`).
 
@@ -431,14 +446,14 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `voice.py`: wake word and speech-to-text, on one microphone stream.
 - `tts.py`: Jarvis's voice (Piper, or the built-in system voice as a backup).
 - `audio.py`: chooses the microphone and speaker, and converts sample rates for devices that need it.
-- `reminders.py`: saved reminders and the background check that says them on time.
+- `reminders.py`: saved reminders (by time or place) and the background check that says them when they're due.
 - `approval.py`: approving risky actions with a spoken PIN.
 - `pi/`: the Raspberry Pi installer, background service, settings template and audio check.
 - `data/`: memories, notes, reminders, voices, your Google login and the briefing schedule (stays on your computer).
 
 ## Ideas for what to build next
 
-1. **Reminders by place:** "remind me to call Mom when I get home" using your phone's location in Home Assistant
+1. **Intercom:** "tell everyone dinner's ready" plays the message on every speaker in the house (Home Assistant media players)
 2. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
 3. **Know who's talking:** recognize each family member's voice, so only you can approve risky actions
 

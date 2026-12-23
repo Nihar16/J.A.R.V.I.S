@@ -29,6 +29,7 @@ HELP = """Commands:
   /memory   show what Jarvis remembers about you
   /briefing hear today's briefing
   /voice    turn spoken replies on/off (voice mode only)
+  /pretend  demo house only: pretend your phone is somewhere, e.g. /pretend home
   /quit     exit"""
 
 GOODBYES = {"goodbye", "goodbye jarvis", "bye jarvis", "shut down", "stop listening", "quit", "exit"}
@@ -216,6 +217,19 @@ def main():
         if command == "/briefing":
             print("(gathering your briefing...)")
             say(briefing.compose(brain))
+            continue
+        if command.startswith("/pretend"):
+            place = text[len("/pretend"):].strip()
+            if not isinstance(smarthome.home, smarthome.DemoHome):
+                print("/pretend only works with the demo house (HA_URL=demo).")
+            elif not place:
+                print("Usage: /pretend home  (or work, gym, away)")
+            else:
+                try:
+                    print(f"(your phone is now at: {smarthome.home.move(place)})")
+                    reminders.check_places()  # don't wait for the next background check
+                except ValueError as e:
+                    print(e)
             continue
         if command == "/voice":
             speak_replies = not speak_replies

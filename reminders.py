@@ -1,5 +1,6 @@
 """
-Spoken reminders: "remind me to call Mom at 6", "remind me every weekday at 8 to take my pills".
+Spoken reminders: "remind me to call Mom at 6", "remind me every weekday at 8 to take my pills",
+and with Home Assistant, by place: "remind me to take the bins out when I get home".
 
 Reminders are saved in data/reminders.json, so they survive restarts (handy on an always-on
 Raspberry Pi). When one is due, Jarvis says it out loud (or prints it in text mode).
@@ -9,13 +10,18 @@ more than 12 hours late. Repeating reminders simply move on to their next time.
 
 import datetime as dt
 import json
+import os
 import threading
 import time
 
+import requests
+
+import smarthome
 import tools
 from tools import DATA_DIR, tool
 
 REMINDERS_FILE = DATA_DIR / "reminders.json"
+PLACE_STATE_FILE = DATA_DIR / "place_state.json"  # where each person was at the last check
 REPEATS = ["none", "daily", "weekdays", "weekly"]
 LATE_LIMIT = dt.timedelta(hours=12)  # still worth saying if Jarvis was off when it was due
 CHECK_EVERY = 15                     # seconds
@@ -52,7 +58,21 @@ def _fmt(when, now=None):
     return f"{when.strftime('%A %d %B').replace(' 0', ' ')} at {clock}"
 
 
+def _timed(items):
+    return [i for i in items if "due" in i]
+
+
 def _describe(item, now=None):
+    if "place" in item:  # a place reminder: "#4 when you get home: take the bins out"
+        you = item.get("is_user", True)
+        if item["event"] == "leave":
+            when = f"you leave {item['place_name']}" if you else f"{item['person_name']} leaves {item['place_name']}"
+        elif item["place"] == "home":
+            when = "you get home" if you else f"{item['person_name']} gets home"
+        else:
+            when = f"you get to {item['place_name']}" if you else f"{item['person_name']} gets to {item['place_name']}"
+        repeat = " (every time)" if item["repeat"] != "none" else ""
+        return f"#{item['id']} when {when}: {item['text']}{repeat}"
     repeat = "" if item["repeat"] == "none" else f" (repeats {item['repeat']})"
     return f"#{item['id']} {_fmt(_due(item), now)}: {item['text']}{repeat}"
 
@@ -113,19 +133,24 @@ def set_reminder(text, at=None, minutes_from_now=None, repeat="none"):
     elif repeat == "weekdays":
         when = next_time(when, repeat, when - dt.timedelta(minutes=1))
 
+    item = _add({"text": text.strip(), "due": when.isoformat(timespec="minutes"), "repeat": repeat})
+    return f"Reminder set: {_describe(item, now)}."
+
+
+def _add(item):
     with _lock:
         items = _load()
-        item = {"id": max([i["id"] for i in items], default=0) + 1, "text": text.strip(),
-                "due": when.isoformat(timespec="minutes"), "repeat": repeat}
+        item = {"id": max([i["id"] for i in items], default=0) + 1, **item}
         items.append(item)
         _save(items)
-    return f"Reminder set: {_describe(item, now)}."
+    return item
 
 
 @tool("List the user's upcoming reminders.")
 def list_reminders():
     with _lock:
-        items = sorted(_load(), key=_due)
+        loaded = _load()
+    items = sorted(_timed(loaded), key=_due) + [i for i in loaded if "place" in i]
     if not items:
         return "No reminders set."
     return "Upcoming reminders:\n" + "\n".join(_describe(i) for i in items)
@@ -157,7 +182,7 @@ def cancel_reminder(which):
 def today_section():
     now = dt.datetime.now()
     with _lock:
-        items = sorted((i for i in _load() if _due(i).date() == now.date() and _due(i) > now), key=_due)
+        items = sorted((i for i in _timed(_load()) if _due(i).date() == now.date() and _due(i) > now), key=_due)
     if not items:
         return None
     return "Reminders today: " + "; ".join(
@@ -173,6 +198,9 @@ def check(now=None):
     with _lock:
         items, keep = _load(), []
         for item in items:
+            if "due" not in item:  # place reminders are handled by check_places()
+                keep.append(item)
+                continue
             when = _due(item)
             if when > now:
                 keep.append(item)
@@ -194,13 +222,165 @@ def start_scheduler():
     def loop():
         time.sleep(5)  # let Jarvis say hello before any reminders it missed while it was off
         while True:
-            try:
-                check()
-            except Exception as e:  # a bad file shouldn't stop future reminders
-                print(f"(reminder check failed: {e})")
+            for job in (check, check_places):
+                try:
+                    job()
+                except Exception as e:  # a bad file shouldn't stop future reminders
+                    print(f"(reminder check failed: {e})")
             time.sleep(CHECK_EVERY)
 
     with _lock:
         count = len(_load())
     threading.Thread(target=loop, daemon=True).start()
     return f"Reminders: {count} set" if count else "Reminders: none yet (try \"remind me to stretch in 30 minutes\")"
+
+
+# ---------------------------------------------------------------- reminders by place
+# Home Assistant knows where each person is from the Home Assistant app on their phone:
+# a person's state is "home", "not_home", or the name of a zone they're in ("Work", "Gym").
+# Zones are set up in Home Assistant under Settings > Areas, labels & zones > Zones.
+
+_ha_down = False  # so a Home Assistant outage is reported once, not every 15 seconds
+
+
+def _people():
+    return [e for e in smarthome.home.states() if e["entity_id"].startswith("person.")]
+
+
+def _find_person(name):
+    """'' = the user (JARVIS_PERSON, or the only person in Home Assistant). Returns (entity, is_user)."""
+    people = _people()
+    if not people:
+        raise ValueError("Home Assistant has no people set up (Settings > People), so it can't tell where anyone is")
+    user_id = os.getenv("JARVIS_PERSON", "").strip()
+    if user_id and not user_id.startswith("person."):
+        user_id = "person." + user_id.lower().replace(" ", "_")
+    if not name or name.lower() in ("me", "i", "myself", "the user"):
+        if user_id:
+            match = [p for p in people if p["entity_id"] == user_id]
+        else:
+            match = people if len(people) == 1 else []
+        if not match:
+            names = ", ".join(smarthome._name(p) for p in people)
+            raise ValueError(f"not sure which person is the user (people: {names}). "
+                             "Set JARVIS_PERSON to theirs, e.g. JARVIS_PERSON=person.sam")
+        return match[0], True
+    n = name.lower()
+    match = [p for p in people if n in (p["entity_id"] + " " + smarthome._name(p)).lower()]
+    if len(match) != 1:
+        names = ", ".join(smarthome._name(p) for p in people)
+        raise ValueError(f"no single person matches '{name}' (people: {names})")
+    return match[0], match[0]["entity_id"] == user_id
+
+
+def _find_place(place):
+    """'home', 'work', 'the gym'... -> (state value to watch for, name to say)."""
+    p = place.lower().strip()
+    p = p[4:] if p.startswith("the ") else p
+    if p in ("home", "my home", "house", "my house", "the house"):
+        return "home", "home"
+    zones = [e for e in smarthome.home.states() if e["entity_id"].startswith("zone.")]
+    for z in zones:
+        name = smarthome._name(z)
+        if p in (name.lower(), z["entity_id"][5:].replace("_", " ")):
+            return ("home", "home") if z["entity_id"] == "zone.home" else (name.lower(), name)
+    known = ", ".join(["home"] + [smarthome._name(z) for z in zones if z["entity_id"] != "zone.home"])
+    raise ValueError(f"'{place}' isn't a zone in Home Assistant (known places: {known}). "
+                     "The user can add it under Settings > Areas, labels & zones > Zones")
+
+
+def _say_place(item):
+    you, name, place = item.get("is_user", True), item["person_name"], item["place_name"]
+    if item["event"] == "leave":
+        return f"Reminder, now that {'you' if you else name} left {place}: {item['text']}"
+    if you:
+        return f"Reminder, now that you're {'home' if item['place'] == 'home' else 'at ' + place}: {item['text']}"
+    return f"Reminder, {name} {'got home' if item['place'] == 'home' else 'got to ' + place}: {item['text']}"
+
+
+def _push_to_phone(message):
+    """Also send it to the phone (Home Assistant app) if JARVIS_PHONE_NOTIFY is set,
+    e.g. mobile_app_pixel_8: useful for reminders when you're out."""
+    service = os.getenv("JARVIS_PHONE_NOTIFY", "").strip().removeprefix("notify.")
+    if service:
+        try:
+            smarthome.home.call("notify", service, {"title": "Jarvis", "message": message})
+        except Exception as e:
+            print(f"(couldn't send the reminder to the phone: {e})")
+
+
+def check_places():
+    """Compare where everyone is now with the last check, and give matching reminders.
+    The last positions are saved, so arriving while Jarvis was off still counts."""
+    global _ha_down
+    with _lock:
+        items = [i for i in _load() if "place" in i]
+    if not items or smarthome.home is None:
+        return []
+    try:
+        now = {p: (smarthome.home.state(p) or {}).get("state", "").lower() for p in {i["person"] for i in items}}
+    except requests.RequestException as e:
+        if not _ha_down:
+            print(f"(can't reach Home Assistant for place reminders: {e.__class__.__name__}; will keep trying)")
+        _ha_down = True
+        return []
+    _ha_down = False
+
+    try:
+        before = json.loads(PLACE_STATE_FILE.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        before = {}
+    said = []
+    with _lock:
+        all_items, keep = _load(), []
+        for item in all_items:
+            if "place" in item:
+                old, new = before.get(item["person"]), now.get(item["person"], "")
+                if old is not None and new and old != new and new not in ("unknown", "unavailable"):
+                    arrived = item["event"] == "arrive" and new == item["place"]
+                    left = item["event"] == "leave" and old == item["place"]
+                    if arrived or left:
+                        said.append(_say_place(item))
+                        if item["repeat"] == "none":
+                            continue
+            keep.append(item)
+        if keep != all_items:
+            _save(keep)
+    # unknown/unavailable (phone off): keep the last real position instead
+    PLACE_STATE_FILE.write_text(json.dumps({**before, **{p: s for p, s in now.items()
+                                                         if s and s not in ("unknown", "unavailable")}}),
+                                encoding="utf-8")
+    for message in said:
+        tools.notify(message)
+        _push_to_phone(message)
+    return said
+
+
+if smarthome.home is not None:
+
+    @tool("Set a reminder for when someone arrives at or leaves a place, e.g. 'remind me to take the bins out "
+          "when I get home' or 'when Sam leaves work, remind me to call her'. Places are home or zones set up in "
+          "Home Assistant (work, gym...); it uses the location of their phone.",
+          {"text": {"type": "string", "description": "What to remind about."},
+           "place": {"type": "string", "description": "'home' or a Home Assistant zone name, e.g. 'work'."},
+           "event": {"type": "string", "enum": ["arrive", "leave"], "description": "Arriving at or leaving the place."},
+           "person": {"type": "string", "description": "Whose location to watch. Leave out for the user."},
+           "every_time": {"type": "boolean", "description": "Repeat every time (default: only once)."}},
+          optional=("person", "every_time"))
+    def set_place_reminder(text, place, event, person="", every_time=False):
+        who, is_user = _find_person(person)
+        state, place_name = _find_place(place)
+        item = _add({"text": text.strip(), "place": state, "place_name": place_name, "event": event,
+                     "person": who["entity_id"], "person_name": smarthome._name(who), "is_user": is_user,
+                     "repeat": "every time" if every_time else "none"})
+        # remember where they are now, so only a real arrival or departure from here on counts
+        try:
+            before = json.loads(PLACE_STATE_FILE.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            before = {}
+        before[who["entity_id"]] = who["state"].lower()
+        PLACE_STATE_FILE.write_text(json.dumps(before), encoding="utf-8")
+        note = ""
+        if event == "arrive" and who["state"].lower() == state:
+            note = f" ({'You are' if is_user else smarthome._name(who) + ' is'} there now, so it's for the next arrival.)"
+        return f"Reminder set: {_describe(item)}.{note}"
