@@ -120,7 +120,7 @@ The first run downloads the speech recognition model (~150 MB), the wake-word mo
 
 - **Linux:** you may need `sudo apt install libportaudio2` for the microphone and speakers.
 - **macOS:** allow microphone access for your terminal when asked.
-- **Safety checks need the keyboard, or your PIN.** When Jarvis wants to unlock a door or run a command, it says so out loud and waits for you to type **y**. In hands-free mode you can approve by saying a PIN instead; see [Approve risky actions by voice](#10-approve-risky-actions-by-voice).
+- **Safety checks need the keyboard, or your PIN.** When Jarvis wants to unlock a door or run a command, it says so out loud and waits for you to type **y**. In hands-free mode you can approve by saying a PIN instead; see [Approve risky actions by voice](#11-approve-risky-actions-by-voice).
 
 **A natural voice (Piper)**
 
@@ -166,6 +166,7 @@ Then run `python jarvis.py` and try:
 - *"Movie time"* (activates a scene)
 - *"I'm going to bed"* (Jarvis works out which devices to switch off)
 - *"Unlock the front door"* (asks you to confirm first)
+- *"Tell everyone dinner's ready"* (see the intercom below)
 
 **Connect your real home:**
 1. Install Home Assistant on a Raspberry Pi, an old PC or in Docker ([guide](https://www.home-assistant.io/installation/)), then add your devices in its app.
@@ -175,6 +176,14 @@ Then run `python jarvis.py` and try:
    - `HA_TOKEN` = the token you copied
 
 The startup screen shows which mode is active.
+
+**Intercom announcements:** Jarvis can speak a message on the speakers around your house, such as Sonos, Google Nest, Echo (through Alexa Media Player) or any other speaker Home Assistant can play on:
+
+- *"Tell everyone dinner's ready."*
+- *"Announce in the kids' room that it's time to get ready for school."*
+- *"Say 'I'm on my way up' on the bedroom speaker."*
+
+"Everyone" means every speaker Home Assistant can reach, except TVs. To pick which ones, set `JARVIS_ANNOUNCE_SPEAKERS`, e.g. `kitchen, bedroom, media_player.den`. Home Assistant needs a text-to-speech engine for this. Add one under **Settings > Devices & services**: Piper runs on your own hardware, and Google Translate text-to-speech needs nothing to set up. If you have more than one, set `JARVIS_TTS_ENGINE`, e.g. `tts.piper`. In the demo house, announcements are printed instead.
 
 **Safety:** unlocking doors and opening garage doors or gates always asks for your **y** first, whichever brain is running. To change what counts as risky, edit `_is_risky()` in `smarthome.py`. Treat the token like a password: anyone who has it can control your home.
 
@@ -323,7 +332,7 @@ Say **"Hey Jarvis"**. From now on it starts by itself whenever the Pi turns on.
 
 **How always-on mode differs** (`python jarvis.py --always-on`, which the service runs):
 - Saying **"goodbye"** ends the conversation, and Jarvis goes back to waiting for "Hey Jarvis" instead of quitting.
-- **Risky actions need your spoken PIN**, because nobody is at a keyboard to type **y**. Set one up as described in [Approve risky actions by voice](#10-approve-risky-actions-by-voice). Without a PIN they're refused, and Jarvis suggests another way, for example unlocking the door in the Home Assistant app.
+- **Risky actions need your spoken PIN**, because nobody is at a keyboard to type **y**. Set one up as described in [Approve risky actions by voice](#11-approve-risky-actions-by-voice). Without a PIN they're refused, and Jarvis suggests another way, for example unlocking the door in the Home Assistant app.
 - If a request fails, Jarvis says sorry and keeps listening. If the microphone isn't ready at boot, it tries again every 10 seconds.
 
 **If something's wrong:**
@@ -332,7 +341,37 @@ Say **"Hey Jarvis"**. From now on it starts by itself whenever the Pi turns on.
 - **Slow to answer on a Pi 4:** set `JARVIS_WHISPER_MODEL=tiny.en` and `JARVIS_PIPER_VOICE=en_GB-alan-low` in `jarvis.env`.
 - **"Device busy" in check_audio:** stop the service first (`systemctl --user stop jarvis`). Only one program can use a USB microphone at a time.
 
-## 9. Reminders
+## 9. Web dashboard
+
+A browser dashboard for Jarvis, in the `web/` folder: a chat you can type or talk to, a reactor core that reacts while Jarvis works, world news on a map, system resources, approvals, a boot screen and a holographic look. It works on computers, tablets and phones, and can be installed like an app. It loads nothing from the internet.
+
+Start it from the `jarvis` folder, with your virtual environment active:
+
+```bash
+python webserver.py
+```
+
+Then open http://localhost:8000. The chat uses the same brain, tools and memory as `jarvis.py`.
+
+To use it from your phone or another computer on your network, set a token first, then listen on all addresses. On macOS / Linux:
+
+```bash
+export JARVIS_WEB_TOKEN=pick-a-long-random-phrase
+```
+
+```bash
+python webserver.py --host 0.0.0.0
+```
+
+On Windows use `set JARVIS_WEB_TOKEN=pick-a-long-random-phrase` instead of `export`. Put the same phrase in `web/js/config.js` as `apiToken`, then open `http://<this-computer's-ip>:8000`. Anyone who can load the page can read the token, so keep it on your home network.
+
+**Safety:** nobody can type "y" in a browser tab, so actions that need approval on the keyboard, such as terminal commands, are refused, the same as in always-on mode.
+
+**Voice in the browser:** the mic uses Chrome's or Edge's own speech recognition and only works on `localhost` or `https://`. Spoken replies use the browser's voices, or Piper with the Docker setup.
+
+**Docker (live news, real system stats, Piper voice):** the `web/` folder also has a Docker setup for a home server. Run `python webserver.py --host 0.0.0.0` on that server, then `docker compose up -d --build` inside `web/`, and open `http://<server-ip>:8080`. See [web/README.md](web/README.md).
+
+## 10. Reminders
 
 Ask for a reminder the way you'd ask a person, and Jarvis says it out loud when it's due (in text mode, it prints it):
 
@@ -356,7 +395,7 @@ This uses your phone's location, through the free [Home Assistant Companion app]
 
 Reminders are saved in `data/reminders.json`, so they survive restarts. If Jarvis was off when one was due, it gives it when it starts again (*"Reminder from today at 6:00 PM: call Mom"*), unless it's more than 12 hours late. Today's remaining reminders are also part of the morning briefing. Short timers (*"a 10 minute timer"*) still work as before, but they're forgotten if Jarvis restarts.
 
-## 10. Approve risky actions by voice
+## 11. Approve risky actions by voice
 
 Unlocking a door, sending an email or running a command normally needs you to type **y**. In hands-free mode (`--wake` or `--always-on`) you can approve them by saying a PIN instead. Set a 4 to 8 digit PIN:
 
@@ -414,7 +453,12 @@ Then it goes like this:
 | `JARVIS_SPEAKER` | *(default)* | Speaker, chosen the same way |
 | `JARVIS_VOICE_PIN` | *(off)* | 4 to 8 digits to approve risky actions by voice in hands-free mode |
 | `JARVIS_PERSON` | *(the only person)* | Your person in Home Assistant, e.g. `person.sam`, for place reminders |
+| `JARVIS_ANNOUNCE_SPEAKERS` | *(every speaker but TVs)* | Speakers "everyone" means for announcements, e.g. `kitchen, bedroom` |
+| `JARVIS_TTS_ENGINE` | *(the first one)* | Home Assistant text-to-speech engine for announcements, e.g. `tts.piper` |
 | `JARVIS_PHONE_NOTIFY` | *(off)* | Home Assistant notify service to also send place reminders to your phone, e.g. `mobile_app_pixel_8` |
+| `JARVIS_WEB_TOKEN` | *(none)* | Web dashboard: token every chat message must carry |
+| `JARVIS_WEB_HOST` | `127.0.0.1` | Web dashboard: address to listen on (`0.0.0.0` = your whole network) |
+| `JARVIS_WEB_PORT` | `8000` | Web dashboard: port |
 
 If a safety filter declines a Claude request, the app automatically retries it on Anthropic's recommended fallback model (`fallbacks: "default"`).
 
@@ -448,12 +492,14 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `audio.py`: chooses the microphone and speaker, and converts sample rates for devices that need it.
 - `reminders.py`: saved reminders (by time or place) and the background check that says them when they're due.
 - `approval.py`: approving risky actions with a spoken PIN.
+- `webserver.py`: serves the web dashboard and answers its chat with the same brain.
+- `web/`: the web dashboard (plain HTML, CSS and JavaScript) and its Docker setup.
 - `pi/`: the Raspberry Pi installer, background service, settings template and audio check.
 - `data/`: memories, notes, reminders, voices, your Google login and the briefing schedule (stays on your computer).
 
 ## Ideas for what to build next
 
-1. **Intercom:** "tell everyone dinner's ready" plays the message on every speaker in the house (Home Assistant media players)
+1. **Music:** "play some jazz in the kitchen" through [Music Assistant](https://music-assistant.io/) in Home Assistant
 2. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
 3. **Know who's talking:** recognize each family member's voice, so only you can approve risky actions
 
