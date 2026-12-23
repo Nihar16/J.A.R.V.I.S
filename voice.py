@@ -3,7 +3,7 @@ Jarvis's ears and voice (optional - see "Talk to it" in the README).
 
 Wake word: openWakeWord's built-in "hey jarvis" model (runs locally, ~1% of one CPU core)
 Ears:      faster-whisper speech-to-text (runs locally, free, no internet needed)
-Voice:     pyttsx3 (the speech engine built into Windows / macOS / Linux)
+Voice:     Piper (natural, offline) or your system's built-in voice - see tts.py
 
 One microphone stream feeds everything, so you can say "Hey Jarvis, turn on the lights"
 in one breath without the start of your command getting cut off.
@@ -15,9 +15,10 @@ import re
 import threading
 
 import numpy as np
-import pyttsx3
 import sounddevice as sd
 from faster_whisper import WhisperModel
+
+import tts
 
 SAMPLE_RATE = 16000
 CHUNK = 1280                      # 80 ms of audio: the frame size openWakeWord expects
@@ -141,19 +142,10 @@ class Voice:
 
     def speak(self, text):
         with self.speak_lock:
-            speak(text)
+            tts.speak(text)
         self.drain()  # don't let Jarvis hear itself
 
     def close(self):
         self.stream.stop()
         self.stream.close()
 
-
-def speak(text):
-    """Say something out loud (no microphone needed)."""
-    # A fresh engine each time avoids a known hang on macOS with repeated runAndWait()
-    engine = pyttsx3.init()
-    engine.setProperty("rate", 185)
-    engine.say(text)
-    engine.runAndWait()
-    engine.stop()

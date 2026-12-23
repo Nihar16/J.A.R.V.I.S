@@ -116,11 +116,26 @@ python jarvis.py --voice
 
 Press **Enter** on an empty line, speak, and pause when you're done. You can still type messages too.
 
-The first run downloads the speech recognition model (~150 MB) and the wake-word model (~7 MB).
+The first run downloads the speech recognition model (~150 MB), the wake-word model (~7 MB) and Jarvis's voice (~60 MB).
 
-- **Linux:** you may need `sudo apt install espeak-ng libportaudio2` for speech output and mic input.
+- **Linux:** you may need `sudo apt install libportaudio2` for the microphone and speakers.
 - **macOS:** allow microphone access for your terminal when asked.
 - **Safety checks still need the keyboard.** When Jarvis wants to unlock a door or run a command, it says so out loud and waits for you to type **y**. Your voice alone can't approve them.
+
+**A natural voice (Piper)**
+
+Jarvis speaks with [Piper](https://github.com/OHF-Voice/piper1-gpl), a neural voice that sounds close to a real person and runs entirely on your computer, even on a Raspberry Pi. It's installed by the first command above. The default voice is `en_GB-alan-medium`, a calm British man.
+
+Hear it before you start Jarvis:
+
+```bash
+python tts.py "Good evening. All systems are online."
+```
+
+- **Pick another voice:** `python tts.py --list` shows the English voices; listen to samples at [rhasspy.github.io/piper-samples](https://rhasspy.github.io/piper-samples/). Then set `JARVIS_PIPER_VOICE`, e.g. `en_US-ryan-high` or `en_GB-northern_english_male-medium`. It downloads the first time you use it.
+- **Faster or slower:** `JARVIS_VOICE_SPEED=1.2` (or `0.9`).
+- **Your own voice file:** point `JARVIS_PIPER_VOICE` at an `.onnx` file (its `.onnx.json` must sit next to it).
+- **If Piper can't start** (not installed, or no internet for the first download), Jarvis says why at start-up and uses your computer's built-in voice instead. Set `JARVIS_TTS=system` to always use the built-in voice. On Linux the built-in voice needs `sudo apt install espeak-ng`.
 
 **Tuning:**
 - **It triggers when you didn't say it:** raise `JARVIS_WAKE_THRESHOLD` (e.g. `0.7`).
@@ -275,6 +290,9 @@ Headlines, email subjects and event titles are written by other people, so the b
 | `JARVIS_FOLLOWUP_SECONDS` | `4` | How long it listens for a follow-up after answering |
 | `JARVIS_WAKE_MODEL` | *(built-in)* | Path to a custom `.onnx` wake-word model |
 | `JARVIS_WHISPER_MODEL` | `base.en` | Speech recognition model: `tiny.en` (fastest) to `small.en` (most accurate) |
+| `JARVIS_TTS` | `auto` | Voice engine: `auto` (Piper if installed), `piper`, or `system` |
+| `JARVIS_PIPER_VOICE` | `en_GB-alan-medium` | Piper voice name, or the path to an `.onnx` voice file |
+| `JARVIS_VOICE_SPEED` | `1.0` | How fast Piper talks |
 
 If a safety filter declines a Claude request, the app automatically retries it on Anthropic's recommended fallback model (`fallbacks: "default"`).
 
@@ -285,7 +303,8 @@ If a safety filter declines a Claude request, the app automatically retries it o
  (openWakeWord   (speech     (Claude or      (actions)
   + Whisper)      to text)    Ollama)  ◄─── tool results
                                 │
-     speaker  ◄─  voice.py  ◄─ reply
+     speaker  ◄─   tts.py   ◄─ reply
+                  (Piper)
 ```
 
 - `tools.py`: every ability. **Add your own here:**
@@ -302,15 +321,15 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `smarthome.py`: Home Assistant control and the demo house.
 - `briefing.py`: the morning briefing and its daily schedule.
 - `googleapps.py`: Google Calendar and Gmail, and the demo calendar and inbox.
-- `voice.py`: wake word, speech-to-text and text-to-speech, all on one microphone stream.
-- `data/`: memories, notes, your Google login and the briefing schedule (stays on your computer).
+- `voice.py`: wake word and speech-to-text, on one microphone stream.
+- `tts.py`: Jarvis's voice (Piper, or the built-in system voice as a backup).
+- `data/`: memories, notes, voices, your Google login and the briefing schedule (stays on your computer).
 
 ## Ideas for what to build next
 
-1. **Better voice:** [Piper](https://github.com/rhasspy/piper) for natural offline speech
-2. **Reminders that speak:** "remind me to call Mom when I get home" using your phone's location in Home Assistant
-3. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
-4. **Always on:** run it on a Raspberry Pi or a home server (`--wake` mode is built for this)
+1. **Reminders that speak:** "remind me to call Mom when I get home" using your phone's location in Home Assistant
+2. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
+3. **Always on:** run it on a Raspberry Pi or a home server (`--wake` mode is built for this)
 
 ## License
 

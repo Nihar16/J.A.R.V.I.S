@@ -86,7 +86,7 @@ def main():
         print(f"\n🤖 Jarvis: {text}\n")
         if args.voice:
             try:
-                from voice import speak
+                from tts import speak
                 speak(text)
             except ImportError as e:
                 print(f"(can't speak: missing {e.name}; see 'Talk to it' in the README)")
@@ -99,6 +99,8 @@ def main():
             from voice import Voice
             voice = Voice(wake_word=args.wake)
             speak_replies = True
+            import tts
+            print(tts.prepare())  # loads (and the first time, downloads) the voice now, not mid-reply
         except ImportError as e:
             print(f"\nVoice needs extra packages (missing: {e.name}). See 'Talk to it' in the README.")
             args.wake = False
