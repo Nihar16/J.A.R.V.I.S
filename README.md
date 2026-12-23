@@ -7,7 +7,7 @@ A personal AI assistant you can type or talk to. It runs on Windows, macOS and L
 
 ## What it can do
 
-It can brief you every morning, control your smart home, manage your calendar and email, tell the time, check the weather, look things up on Wikipedia, open websites and apps, set timers, take notes, report your computer's status, remember facts about you between sessions, and run terminal commands. It asks you before running each command.
+It can brief you every morning, control your smart home, manage your calendar and email, tell the time, check the weather, look things up on Wikipedia, open websites and apps, set timers and spoken reminders, take notes, report your computer's status, remember facts about you between sessions, and run terminal commands. It asks you before running each command.
 
 ## 1. Install
 
@@ -120,7 +120,7 @@ The first run downloads the speech recognition model (~150 MB), the wake-word mo
 
 - **Linux:** you may need `sudo apt install libportaudio2` for the microphone and speakers.
 - **macOS:** allow microphone access for your terminal when asked.
-- **Safety checks still need the keyboard.** When Jarvis wants to unlock a door or run a command, it says so out loud and waits for you to type **y**. Your voice alone can't approve them.
+- **Safety checks need the keyboard, or your PIN.** When Jarvis wants to unlock a door or run a command, it says so out loud and waits for you to type **y**. In hands-free mode you can approve by saying a PIN instead; see [Approve risky actions by voice](#10-approve-risky-actions-by-voice).
 
 **A natural voice (Piper)**
 
@@ -323,7 +323,7 @@ Say **"Hey Jarvis"**. From now on it starts by itself whenever the Pi turns on.
 
 **How always-on mode differs** (`python jarvis.py --always-on`, which the service runs):
 - Saying **"goodbye"** ends the conversation, and Jarvis goes back to waiting for "Hey Jarvis" instead of quitting.
-- **Risky actions are refused**, because nobody is at a keyboard to type **y**. Jarvis says so and suggests another way, for example unlocking the door in the Home Assistant app. Everything else works as usual.
+- **Risky actions need your spoken PIN**, because nobody is at a keyboard to type **y**. Set one up as described in [Approve risky actions by voice](#10-approve-risky-actions-by-voice). Without a PIN they're refused, and Jarvis suggests another way, for example unlocking the door in the Home Assistant app.
 - If a request fails, Jarvis says sorry and keeps listening. If the microphone isn't ready at boot, it tries again every 10 seconds.
 
 **If something's wrong:**
@@ -331,6 +331,48 @@ Say **"Hey Jarvis"**. From now on it starts by itself whenever the Pi turns on.
 - **Too quiet, or it doesn't hear you:** run `alsamixer`, press **F6** to choose your sound card, and raise the levels (**F4** shows the microphone). You can also lower `JARVIS_WAKE_THRESHOLD`.
 - **Slow to answer on a Pi 4:** set `JARVIS_WHISPER_MODEL=tiny.en` and `JARVIS_PIPER_VOICE=en_GB-alan-low` in `jarvis.env`.
 - **"Device busy" in check_audio:** stop the service first (`systemctl --user stop jarvis`). Only one program can use a USB microphone at a time.
+
+## 9. Reminders
+
+Ask for a reminder the way you'd ask a person, and Jarvis says it out loud when it's due (in text mode, it prints it):
+
+- *"Remind me to call Mom at 6."*
+- *"Remind me in 20 minutes to take the pizza out."*
+- *"Every weekday at 8, remind me to take my pills."* (repeats can be daily, weekdays or weekly)
+- *"What reminders do I have?"* / *"Cancel the pills reminder."*
+
+Reminders are saved in `data/reminders.json`, so they survive restarts. If Jarvis was off when one was due, it gives it when it starts again (*"Reminder from today at 6:00 PM: call Mom"*), unless it's more than 12 hours late. Today's remaining reminders are also part of the morning briefing. Short timers (*"a 10 minute timer"*) still work as before, but they're forgotten if Jarvis restarts.
+
+## 10. Approve risky actions by voice
+
+Unlocking a door, sending an email or running a command normally needs you to type **y**. In hands-free mode (`--wake` or `--always-on`) you can approve them by saying a PIN instead. Set a 4 to 8 digit PIN:
+
+On Windows:
+
+```bash
+setx JARVIS_VOICE_PIN 4227
+```
+
+On macOS / Linux (on a Raspberry Pi, put `JARVIS_VOICE_PIN=4227` in `jarvis.env`):
+
+```bash
+export JARVIS_VOICE_PIN=4227
+```
+
+Then it goes like this:
+
+> **You:** Hey Jarvis, unlock the front door.
+>
+> **Jarvis:** Jarvis wants to unlock Front Door Lock. To approve, say your PIN. Otherwise, say no. *(beep)*
+>
+> **You:** Four, two, two, seven.
+>
+> **Jarvis:** Approved.
+
+- Say the digits one at a time. Saying **"no"**, or nothing, cancels.
+- **The PIN is checked on your computer.** It's never sent to the AI or written to the log, so don't include it in your request ("unlock the door, PIN 4227"). Wait to be asked.
+- **One try per request.** After 3 wrong PINs within 10 minutes, PIN approval locks for 10 minutes.
+- **Anyone nearby can hear you say it**, so pick something that isn't your bank PIN, and change it if a guest overhears. If that's a concern for your front door, leave the PIN unset: risky actions then need the keyboard, or are refused in always-on mode.
 
 ## Settings (environment variables)
 
@@ -357,6 +399,7 @@ Say **"Hey Jarvis"**. From now on it starts by itself whenever the Pi turns on.
 | `JARVIS_BRAIN` | `auto` | Which brain to start with: `auto`, `claude` or `ollama` (same as `--brain`) |
 | `JARVIS_MIC` | *(default)* | Microphone: a device number or part of its name (`python -m sounddevice` lists them) |
 | `JARVIS_SPEAKER` | *(default)* | Speaker, chosen the same way |
+| `JARVIS_VOICE_PIN` | *(off)* | 4 to 8 digits to approve risky actions by voice in hands-free mode |
 
 If a safety filter declines a Claude request, the app automatically retries it on Anthropic's recommended fallback model (`fallbacks: "default"`).
 
@@ -388,14 +431,16 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `voice.py`: wake word and speech-to-text, on one microphone stream.
 - `tts.py`: Jarvis's voice (Piper, or the built-in system voice as a backup).
 - `audio.py`: chooses the microphone and speaker, and converts sample rates for devices that need it.
+- `reminders.py`: saved reminders and the background check that says them on time.
+- `approval.py`: approving risky actions with a spoken PIN.
 - `pi/`: the Raspberry Pi installer, background service, settings template and audio check.
-- `data/`: memories, notes, voices, your Google login and the briefing schedule (stays on your computer).
+- `data/`: memories, notes, reminders, voices, your Google login and the briefing schedule (stays on your computer).
 
 ## Ideas for what to build next
 
-1. **Reminders that speak:** "remind me to call Mom when I get home" using your phone's location in Home Assistant
+1. **Reminders by place:** "remind me to call Mom when I get home" using your phone's location in Home Assistant
 2. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
-3. **Approve by voice:** a spoken PIN for risky actions in always-on mode, so you can unlock the door without a keyboard
+3. **Know who's talking:** recognize each family member's voice, so only you can approve risky actions
 
 ## License
 

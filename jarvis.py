@@ -14,9 +14,11 @@ import os
 import re
 import sys
 
+import approval
 import brains
 import briefing
 import googleapps
+import reminders
 import smarthome
 import tools
 from responder import Responder
@@ -32,10 +34,17 @@ HELP = """Commands:
 GOODBYES = {"goodbye", "goodbye jarvis", "bye jarvis", "shut down", "stop listening", "quit", "exit"}
 
 
+current_reply = None  # the Responder for the reply in progress (a PIN prompt waits for it to finish)
+
+
 def respond(brain, text, speak=None):
     """Ask the brain, showing (and speaking) the reply as it streams in."""
-    r = Responder(speak)
-    r.finish(brain.chat(text, on_text=r.text, on_tool=r.tool))
+    global current_reply
+    r = current_reply = Responder(speak)
+    try:
+        r.finish(brain.chat(text, on_text=r.text, on_tool=r.tool))
+    finally:
+        current_reply = None
 
 
 def is_goodbye(text):
@@ -141,12 +150,20 @@ def main():
 
     # timers announce themselves out loud, and safety checks tell you to look at the keyboard
     tools.notify = lambda msg: say(msg)
-    if voice and tools.keyboard:
+    pin = approval.pin_from_env() if args.wake else None
+    if voice and pin:  # hands-free: approve risky actions by saying the PIN
+        tools.approve = approval.VoicePin(pin, voice, lambda: current_reply and current_reply.wait_until_quiet())
+    elif voice and tools.keyboard:
         tools.announce = lambda question: voice.speak("I need your confirmation on the keyboard. " + question)
 
     print(f"J.A.R.V.I.S. online - brain: {brain.name} ({brain.model})")
     print(smarthome.status_line())
     print(googleapps.status_line())
+    print(reminders.start_scheduler())
+    if args.wake:
+        print("Risky actions: approve by saying your PIN" if tools.approve else
+              "Risky actions: refused (set JARVIS_VOICE_PIN to approve them by voice)" if args.always_on else
+              "Risky actions: approve on the keyboard (or set JARVIS_VOICE_PIN to approve by voice)")
     # the scheduler asks for the brain each time, so /switch is respected
     scheduled = briefing.start_scheduler(lambda: brain, say)
     print(f"Daily briefing: {scheduled}" if scheduled else "Daily briefing: off (set JARVIS_BRIEFING_TIME=07:30 to turn it on)")

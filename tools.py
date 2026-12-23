@@ -32,6 +32,7 @@ OS = platform.system()  # "Windows", "Darwin" (macOS) or "Linux"
 notify = lambda message: print(f"\n🔔 {message}\n> ", end="", flush=True)
 announce = lambda question: None
 keyboard = True  # False when running always-on (e.g. on a Raspberry Pi): nobody can type "y"
+approve = None   # set to approval.VoicePin when JARVIS_VOICE_PIN is set in a hands-free mode
 
 TOOLS = {}  # name -> {"description", "parameters", "func"}
 
@@ -71,9 +72,9 @@ def run_tool(name, args):
     try:
         return str(TOOLS[name]["func"](**(args or {}))), False
     except NeedsKeyboard:
-        return ("Not done: this action has to be approved on a keyboard, and Jarvis is running "
-                "always-on without one. Tell the user to do it another way (for example in the "
-                "Home Assistant or Gmail app, or by running Jarvis in a terminal)."), False
+        return ("Not done: this action has to be approved, and Jarvis is running always-on without "
+                "a keyboard or a voice PIN (JARVIS_VOICE_PIN). Tell the user to do it another way (for "
+                "example in the Home Assistant or Gmail app), or to set up a voice PIN."), False
     except TypeError as e:
         return f"Bad arguments for {name}: {e}", True
     except Exception as e:  # report failures to the model instead of crashing
@@ -105,7 +106,8 @@ def validate(name, args):
                 args[key] = int(value) if spec["type"] == "integer" else float(value)
                 continue
             except ValueError:
-                return f"'{key}' should be a {spec['type']}, got '{value}'"
+                article = "an" if spec["type"][0] in "aeiou" else "a"
+                return f"'{key}' should be {article} {spec['type']}, got '{value}'"
         if not isinstance(value, expected):
             return f"'{key}' should be {'an' if spec['type'][0] in 'aeiou' else 'a'} {spec['type']}"
         if "enum" in spec and value not in spec["enum"]:
@@ -137,6 +139,8 @@ class NeedsKeyboard(Exception):
 
 def confirm(question):
     """Ask the human before doing anything risky."""
+    if approve:  # hands-free with a PIN: say the PIN to approve
+        return approve(question)
     if not keyboard:
         print(f"\n⚠️  Refused (no keyboard to approve it): {question}")
         raise NeedsKeyboard()
@@ -241,7 +245,8 @@ def open_app(name):
     return f"Opening {name}."
 
 
-@tool("Set a timer or reminder that alerts the user after some seconds.",
+@tool("Set a short countdown timer (e.g. 'a 10 minute timer for the pasta'). It's forgotten if Jarvis "
+      "restarts; for reminders at a clock time or anything longer, use set_reminder.",
       {"seconds": {"type": "integer", "description": "How many seconds from now."},
        "label": {"type": "string", "description": "What the reminder is for."}})
 def set_timer(seconds, label):

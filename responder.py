@@ -41,6 +41,9 @@ class Responder:
         self.streamed = True
 
     def tool(self, name, args):
+        if self.speak and self.pending.strip():  # text before a tool call is finished: say it now
+            self.sentences.put(self.pending.strip())
+            self.pending = ""
         if self.on_line:
             print()
             self.on_line = False
@@ -63,6 +66,11 @@ class Responder:
             self.sentences.put(None)  # tells the speaker thread to stop
             self.speaker.join()
 
+    def wait_until_quiet(self):
+        """Block until everything sent so far has been spoken (e.g. before asking for a PIN)."""
+        if self.speak:
+            self.sentences.join()
+
     # ---- internals
 
     def _send_finished_sentences(self):
@@ -80,8 +88,11 @@ class Responder:
         while True:
             sentence = self.sentences.get()
             if sentence is None:
+                self.sentences.task_done()
                 return
             try:
                 self.speak(sentence)
             except Exception as e:  # a speech hiccup shouldn't lose the rest of the reply
                 print(f"\n(speech error: {e})")
+            finally:
+                self.sentences.task_done()
