@@ -23,6 +23,7 @@ import reminders
 import rooms
 import sharing
 import smarthome
+import discord_bot
 import telegram_bot
 import tools
 from responder import Responder
@@ -175,6 +176,9 @@ def main():
         print(shared)
     if not (sharing.active and sharing.role == "satellite"):  # the main Jarvis keeps the reminders
         print(reminders.start_scheduler())
+    if discord_bot.TOKEN:  # and on Discord
+        print(discord_bot.start(args.brain,
+                                reminders_too=os.getenv("JARVIS_DISCORD_REMINDERS", "").strip() in ("1", "true", "yes")))
     if telegram_bot.TOKEN:  # text Jarvis from your phone too
         print(telegram_bot.start(args.brain,
                                  reminders_too=os.getenv("JARVIS_TELEGRAM_REMINDERS", "").strip() in ("1", "true", "yes")))

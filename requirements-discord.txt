@@ -1,0 +1,2 @@
+# Optional: talk to Jarvis on Discord (python discord_bot.py, or set JARVIS_DISCORD_TOKEN)
+discord.py>=2.3,<3
