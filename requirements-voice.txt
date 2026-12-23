@@ -2,7 +2,8 @@
 faster-whisper>=1.0
 sounddevice>=0.4.6
 numpy>=1.26
-pyttsx3>=2.90
+pyttsx3>=2.90          # backup voice, built into every OS
+piper-tts>=1.3,<2      # natural voice (Piper), runs offline
 
 # Wake word ("Hey Jarvis") engine dependencies.
 # openwakeword itself is installed separately with --no-deps (see README),
