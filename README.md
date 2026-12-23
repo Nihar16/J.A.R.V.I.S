@@ -7,7 +7,7 @@ A personal AI assistant you can type or talk to. It runs on Windows, macOS and L
 
 ## What it can do
 
-It can brief you every morning, control your smart home, manage your calendar and email, tell the time, check the weather, look things up on Wikipedia, open websites and apps, set timers and spoken reminders, take notes, report your computer's status, remember facts about you between sessions, run terminal commands, and answer your texts on Telegram when you're out. It asks you before running each command.
+It can brief you every morning, control your smart home, manage your calendar and email, tell the time, check the weather, look things up on Wikipedia, open websites and apps, set timers and spoken reminders, take notes, report your computer's status, remember facts about you between sessions, run terminal commands, and answer your texts and voice messages on Telegram when you're out. It asks you before running each command.
 
 ## 1. Install
 
@@ -495,6 +495,13 @@ Message Jarvis from anywhere: *"Did I leave the garage open?"*, *"Turn the heati
    JARVIS_TELEGRAM_USERS=123456789
    ```
 
+**Voice messages:** hold the microphone button in Telegram and talk. Jarvis writes down what it heard, so you can check it, and answers with a voice note in its own Piper voice.
+- It uses the same Whisper speech recognition and Piper voice as the voice mode, so install `requirements-voice.txt` on the computer that runs the bot. It runs offline there, and doesn't need a microphone or speaker.
+- If they aren't installed, Jarvis asks you to type instead, and the startup line says what's missing.
+- `JARVIS_TELEGRAM_VOICE_REPLIES=0` answers voice messages with text instead. `always` answers typed messages with a voice note too.
+- When Jarvis asks for your PIN, you can type it or say it in a voice message. Either way, your message is deleted straight away.
+- Voice messages over 5 minutes aren't transcribed. If a reply is too long to fit under the voice note (1024 characters), it comes as a message after it.
+
 **Where it runs:**
 - **With the voice:** when `JARVIS_TELEGRAM_TOKEN` is set, `python jarvis.py` (and the Raspberry Pi service) answers Telegram too. Add `JARVIS_TELEGRAM_REMINDERS=1` to also get every reminder as a message on your phone.
 - **On its own,** with no microphone: `python telegram_bot.py`. Reminders then come only as messages.
@@ -548,6 +555,7 @@ Message Jarvis from anywhere: *"Did I leave the garage open?"*, *"Turn the heati
 | `JARVIS_TELEGRAM_TOKEN` | *(none)* | Your Telegram bot's token, from @BotFather |
 | `JARVIS_TELEGRAM_USERS` | *(none)* | Telegram user IDs allowed to use it, e.g. `123456789,987654321` |
 | `JARVIS_TELEGRAM_REMINDERS` | *(off)* | `1` to also send reminders to Telegram when running with the voice |
+| `JARVIS_TELEGRAM_VOICE_REPLIES` | `1` | Answer voice messages with a voice note; `0` for text only, `always` for every message |
 | `JARVIS_WEB_HOST` | `127.0.0.1` | Web dashboard: address to listen on (`0.0.0.0` = your whole network) |
 | `JARVIS_WEB_PORT` | `8000` | Web dashboard: port |
 
@@ -589,13 +597,14 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `approval.py`: approving risky actions with a spoken PIN.
 - `webserver.py`: serves the web dashboard and answers its chat with the same brain.
 - `telegram_bot.py`: answers your Telegram messages with the same brain and tools.
+- `voicenotes.py`: understands Telegram voice messages and makes voice-note replies.
 - `web/`: the web dashboard (plain HTML, CSS and JavaScript) and its Docker setup.
 - `pi/`: the Raspberry Pi installer, background service, settings template and audio check.
 - `data/`: memories, notes, reminders, voices, your Google login and the briefing schedule (stays on your computer).
 
 ## Ideas for what to build next
 
-1. **Voice notes on Telegram:** transcribe voice messages with the same Whisper model, and reply with Piper as a voice note
+1. **Photos on Telegram:** send Jarvis a picture ("what's this plant?", "add this receipt to my notes") using Claude's vision
 2. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
 3. **Know who's talking:** recognize each family member's voice, so only you can approve risky actions
 
