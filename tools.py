@@ -33,6 +33,9 @@ notify = lambda message: print(f"\n🔔 {message}\n> ", end="", flush=True)
 announce = lambda question: None
 keyboard = True  # False when running always-on (e.g. on a Raspberry Pi): nobody can type "y"
 approve = None   # set to approval.VoicePin when JARVIS_VOICE_PIN is set in a hands-free mode
+# Per-thread overrides: a Telegram chat sets local.approve so risky actions are approved in that
+# chat (or refused when it's None), never by the voice PIN or the keyboard of the computer.
+local = threading.local()
 
 TOOLS = {}  # name -> {"description", "parameters", "func"}
 
@@ -139,6 +142,10 @@ class NeedsKeyboard(Exception):
 
 def confirm(question):
     """Ask the human before doing anything risky."""
+    if hasattr(local, "approve"):  # e.g. a Telegram chat: only that chat can approve
+        if local.approve:
+            return local.approve(question)
+        raise NeedsKeyboard()
     if approve:  # hands-free with a PIN: say the PIN to approve
         return approve(question)
     if not keyboard:

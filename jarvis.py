@@ -23,6 +23,7 @@ import reminders
 import rooms
 import sharing
 import smarthome
+import telegram_bot
 import tools
 from responder import Responder
 
@@ -174,6 +175,9 @@ def main():
         print(shared)
     if not (sharing.active and sharing.role == "satellite"):  # the main Jarvis keeps the reminders
         print(reminders.start_scheduler())
+    if telegram_bot.TOKEN:  # text Jarvis from your phone too
+        print(telegram_bot.start(args.brain,
+                                 reminders_too=os.getenv("JARVIS_TELEGRAM_REMINDERS", "").strip() in ("1", "true", "yes")))
     if args.wake:
         print("Risky actions: approve by saying your PIN" if tools.approve else
               "Risky actions: refused (set JARVIS_VOICE_PIN to approve them by voice)" if args.always_on else
