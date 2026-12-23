@@ -167,6 +167,7 @@ Then run `python jarvis.py` and try:
 - *"I'm going to bed"* (Jarvis works out which devices to switch off)
 - *"Unlock the front door"* (asks you to confirm first)
 - *"Tell everyone dinner's ready"* (see the intercom below)
+- *"Play some jazz in the kitchen"* (see music below)
 
 **Connect your real home:**
 1. Install Home Assistant on a Raspberry Pi, an old PC or in Docker ([guide](https://www.home-assistant.io/installation/)), then add your devices in its app.
@@ -184,6 +185,16 @@ The startup screen shows which mode is active.
 - *"Say 'I'm on my way up' on the bedroom speaker."*
 
 "Everyone" means every speaker Home Assistant can reach, except TVs. To pick which ones, set `JARVIS_ANNOUNCE_SPEAKERS`, e.g. `kitchen, bedroom, media_player.den`. Home Assistant needs a text-to-speech engine for this. Add one under **Settings > Devices & services**: Piper runs on your own hardware, and Google Translate text-to-speech needs nothing to set up. If you have more than one, set `JARVIS_TTS_ENGINE`, e.g. `tts.piper`. In the demo house, announcements are printed instead.
+
+**Music:** Jarvis plays music through [Music Assistant](https://music-assistant.io/), a free add-on for Home Assistant. It plays from Spotify, YouTube Music, Apple Music, Tidal, Deezer, Plex, Jellyfin, your own music files and internet radio, on Sonos, Google Cast, AirPlay and other speakers.
+
+- *"Play some jazz in the kitchen."* (keeps going with similar music)
+- *"Play Abbey Road by the Beatles everywhere."* / *"Put on my Discover Weekly."*
+- *"Add Bohemian Rhapsody to the queue."*
+- *"Pause the music."* / *"Skip this song."* / *"Turn it up."* / *"Set the volume to 30%."*
+- *"What's playing?"*
+
+To set it up, install Music Assistant ([guide](https://music-assistant.io/installation/)), add your music services and speakers in it, then add the **Music Assistant** integration in Home Assistant under **Settings > Devices & services**. Music Assistant adds its own copy of each speaker to Home Assistant, and Jarvis plays music on those copies by itself. So you don't have to name a room every time, set `JARVIS_MUSIC_SPEAKER` to your usual one, e.g. `kitchen`. Pause, skip and volume act on whatever is playing, unless you name a speaker. In the demo house, music is printed instead.
 
 **Safety:** unlocking doors and opening garage doors or gates always asks for your **y** first, whichever brain is running. To change what counts as risky, edit `_is_risky()` in `smarthome.py`. Treat the token like a password: anyone who has it can control your home.
 
@@ -455,6 +466,7 @@ Then it goes like this:
 | `JARVIS_PERSON` | *(the only person)* | Your person in Home Assistant, e.g. `person.sam`, for place reminders |
 | `JARVIS_ANNOUNCE_SPEAKERS` | *(every speaker but TVs)* | Speakers "everyone" means for announcements, e.g. `kitchen, bedroom` |
 | `JARVIS_TTS_ENGINE` | *(the first one)* | Home Assistant text-to-speech engine for announcements, e.g. `tts.piper` |
+| `JARVIS_MUSIC_SPEAKER` | *(ask)* | Where music plays when you don't say, e.g. `kitchen` |
 | `JARVIS_PHONE_NOTIFY` | *(off)* | Home Assistant notify service to also send place reminders to your phone, e.g. `mobile_app_pixel_8` |
 | `JARVIS_WEB_TOKEN` | *(none)* | Web dashboard: token every chat message must carry |
 | `JARVIS_WEB_HOST` | `127.0.0.1` | Web dashboard: address to listen on (`0.0.0.0` = your whole network) |
@@ -484,7 +496,8 @@ If a safety filter declines a Claude request, the app automatically retries it o
   Both brains pick up new tools automatically.
 - `brains.py`: the tool-use loop. The model asks for a tool, the code checks the tool's inputs, runs it and sends back the result, and this repeats until the model gives a final answer. Replies stream as they're written.
 - `responder.py`: shows the streaming reply and speaks it one sentence at a time.
-- `smarthome.py`: Home Assistant control and the demo house.
+- `smarthome.py`: Home Assistant control, intercom announcements and the demo house.
+- `music.py`: music on the house's speakers through Music Assistant.
 - `briefing.py`: the morning briefing and its daily schedule.
 - `googleapps.py`: Google Calendar and Gmail, and the demo calendar and inbox.
 - `voice.py`: wake word and speech-to-text, on one microphone stream.
@@ -499,7 +512,7 @@ If a safety filter declines a Claude request, the app automatically retries it o
 
 ## Ideas for what to build next
 
-1. **Music:** "play some jazz in the kitchen" through [Music Assistant](https://music-assistant.io/) in Home Assistant
+1. **Follow me:** music and announcements move to whichever room you're in, using motion or presence sensors
 2. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
 3. **Know who's talking:** recognize each family member's voice, so only you can approve risky actions
 

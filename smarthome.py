@@ -49,6 +49,12 @@ class HomeAssistant:
         self._check(r)
         return r.json()
 
+    def services(self):
+        """The integrations' action domains, e.g. {'light', 'tts', 'music_assistant'}."""
+        r = requests.get(f"{self.url}/api/services", headers=self.headers, timeout=10)
+        self._check(r)
+        return {d["domain"] for d in r.json()}
+
     def call(self, domain, service, data):
         r = requests.post(f"{self.url}/api/services/{domain}/{service}",
                           headers=self.headers, json=data, timeout=15)
@@ -110,6 +116,9 @@ class DemoHome:
     def state(self, entity_id):
         return copy.deepcopy(self.entities.get(entity_id))
 
+    def services(self):
+        return {x.split(".")[0] for x in self.entities} | {"notify", "music_assistant"}
+
     def call(self, domain, service, data):
         if domain == "tts":  # an announcement
             names = [_name(self.entities[i]) for i in data["media_player_entity_id"]]
@@ -119,6 +128,13 @@ class DemoHome:
             print(f"   📱 [demo] phone notification ({service}): {data.get('message')}")
             return
         ids = data["entity_id"]
+        if domain == "music_assistant" and service == "play_media":
+            for entity_id in ids if isinstance(ids, list) else [ids]:
+                self.entities[entity_id]["state"] = "playing"
+                self.entities[entity_id]["attributes"].update(
+                    media_title=data["media_id"].title(), media_artist=data.get("artist") or "Demo Artist")
+            print(f"   🎵 [demo] music_assistant.play_media {data}")
+            return
         for entity_id in ids if isinstance(ids, list) else [ids]:
             ent = self.entities.get(entity_id)
             if not ent:
@@ -145,6 +161,15 @@ class DemoHome:
                 ent["state"] = service + "ed"
             elif service == "set_temperature":
                 a["temperature"] = data["temperature"]
+            elif service in ("media_play", "media_pause", "media_stop"):
+                ent["state"] = {"media_play": "playing", "media_pause": "paused", "media_stop": "idle"}[service]
+            elif service in ("media_next_track", "media_previous_track"):
+                a["media_title"] = ("Next" if service == "media_next_track" else "Previous") + " Song"
+            elif service == "volume_set":
+                a["volume_level"] = data["volume_level"]
+            elif service in ("volume_up", "volume_down"):
+                step = 0.1 if service == "volume_up" else -0.1
+                a["volume_level"] = round(min(1, max(0, a.get("volume_level", 0.5) + step)), 2)
         print(f"   🏠 [demo] {domain}.{service} {data}")
 
 
@@ -179,9 +204,10 @@ def _describe(ent):
     return text + (f" [{', '.join(extras)}]" if extras else "")
 
 
-def _resolve(device, domains=DOMAINS):
+def _resolve(device, domains=DOMAINS, prefer=None):
     """Accept an entity id ('light.bedroom') or a spoken name ('bedroom light').
-    `domains` limits the search to device types that make sense for the action."""
+    `domains` limits the search to device types that make sense for the action.
+    `prefer(entity)` picks between several matches, e.g. Music Assistant's copy of a speaker."""
     if "." in device and " " not in device:
         ent = home.state(device)
         if ent:
@@ -194,6 +220,9 @@ def _resolve(device, domains=DOMAINS):
         return exact[0]
     if len(matches) == 1:
         return matches[0]
+    preferred = [m for m in (exact or matches) if prefer and prefer(m)]
+    if len(preferred) == 1:
+        return preferred[0]
     if not matches:
         raise ValueError(f"No device matches '{device}'. Use list_devices to see what's available.")
     raise ValueError(f"'{device}' could mean: " + ", ".join(m["entity_id"] for m in matches[:8]) + ". Be more specific.")
@@ -304,7 +333,7 @@ if home is not None:
 EVERYWHERE = ("everywhere", "all", "everyone", "the whole house", "whole house", "all speakers", "every room", "")
 
 
-def _speakers(where):
+def _speakers(where, prefer=None):
     """'everywhere' -> every speaker that's on the network (JARVIS_ANNOUNCE_SPEAKERS if set; TVs are left out).
     Otherwise a list of names: 'kitchen', 'kitchen and bedroom', 'media_player.den'."""
     players = [e for e in home.states() if e["entity_id"].startswith("media_player.")]
@@ -325,7 +354,7 @@ def _speakers(where):
                  if w not in ("the", "in", "room", "speaker", "speakers")]
         part = " ".join(words)
         if part:
-            ent = _resolve(part, ("media_player",))
+            ent = _resolve(part, ("media_player",), prefer)
             if ent not in found:
                 found.append(ent)
     if not found:
