@@ -18,6 +18,7 @@ import approval
 import brains
 import briefing
 import googleapps
+import multiroom
 import reminders
 import rooms
 import smarthome
@@ -63,6 +64,9 @@ def wake_loop(brain, voice, say, always_on=False):
     while True:
         print('💤 Waiting for "Hey Jarvis"...')
         score = voice.wait_for_wake_word()
+        if not multiroom.claim(score * getattr(voice, "wake_loudness", 1.0)):
+            print("(another room heard you better, so it's answering)")
+            continue
         print(f"✨ Wake word heard (confidence {score:.2f})")
         voice.chime()
         # don't drain: keeps "Hey Jarvis, turn on the lights" said in one breath
@@ -169,6 +173,9 @@ def main():
         print("Risky actions: approve by saying your PIN" if tools.approve else
               "Risky actions: refused (set JARVIS_VOICE_PIN to approve them by voice)" if args.always_on else
               "Risky actions: approve on the keyboard (or set JARVIS_VOICE_PIN to approve by voice)")
+        line = multiroom.start()  # with JARVIS_ROOM: only the Jarvis that hears you best answers
+        if line:
+            print(line)
     # the scheduler asks for the brain each time, so /switch is respected
     scheduled = briefing.start_scheduler(lambda: brain, say)
     print(f"Daily briefing: {scheduled}" if scheduled else "Daily briefing: off (set JARVIS_BRIEFING_TIME=07:30 to turn it on)")

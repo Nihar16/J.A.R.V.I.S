@@ -366,6 +366,17 @@ Say **"Hey Jarvis"**. From now on it starts by itself whenever the Pi turns on.
 - **Slow to answer on a Pi 4:** set `JARVIS_WHISPER_MODEL=tiny.en` and `JARVIS_PIPER_VOICE=en_GB-alan-low` in `jarvis.env`.
 - **"Device busy" in check_audio:** stop the service first (`systemctl --user stop jarvis`). Only one program can use a USB microphone at a time.
 
+**A Jarvis in every room:** set up a Pi with a microphone and speaker in each room you want, the same way as above. Then tell each one where it is, in its `jarvis.env`:
+
+```bash
+JARVIS_ROOM=kitchen
+```
+
+- **It answers from the room you're in,** and *"turn on the light"*, *"close the blinds"* or *"play some music here"* mean that room's devices. Use the room's name from Home Assistant (**Settings > Areas, labels & zones**) and put your devices in their rooms there. The startup screen shows how many devices it found in its room.
+- **Only one answers.** When the kitchen and the living room both hear "Hey Jarvis", they check with each other over your home network, and only the one that heard you loudest answers. This adds about a third of a second. It needs nothing set up, as long as they're on the same network. If the wrong room keeps answering because its microphone is louder, set `JARVIS_MULTIROOM_BOOST=0.7` on that one (or above 1 on a quieter one).
+- **Each one has its own memory and reminders.** A reminder is spoken in the room where you set it, and something you tell the kitchen Jarvis to remember isn't known in the bedroom.
+- The coordination sends a tiny message (room name and loudness, never audio) on UDP port 50505 on your network only. Set `JARVIS_MULTIROOM=0` to turn it off.
+
 ## 9. Web dashboard
 
 A browser dashboard for Jarvis, in the `web/` folder: a chat you can type or talk to, a reactor core that reacts while Jarvis works, world news on a map, system resources, approvals, a boot screen and a holographic look. It works on computers, tablets and phones, and can be installed like an app. It loads nothing from the internet.
@@ -481,6 +492,9 @@ Then it goes like this:
 | `JARVIS_ANNOUNCE_SPEAKERS` | *(every speaker but TVs)* | Speakers "everyone" means for announcements, e.g. `kitchen, bedroom` |
 | `JARVIS_TTS_ENGINE` | *(the first one)* | Home Assistant text-to-speech engine for announcements, e.g. `tts.piper` |
 | `JARVIS_MUSIC_SPEAKER` | *(ask)* | Where music plays when you don't say, e.g. `kitchen` |
+| `JARVIS_ROOM` | *(none)* | The room this Jarvis is in, e.g. `kitchen`, when you have one in several rooms |
+| `JARVIS_MULTIROOM_BOOST` | `1` | With several Jarvises: lower to make this one answer less often, raise to make it answer more |
+| `JARVIS_MULTIROOM` | `1` | `0` turns off the coordination between rooms |
 | `JARVIS_FOLLOW_ME` | *(off)* | `1` to start with music following you from room to room |
 | `JARVIS_PHONE_NOTIFY` | *(off)* | Home Assistant notify service to also send place reminders to your phone, e.g. `mobile_app_pixel_8` |
 | `JARVIS_WEB_TOKEN` | *(none)* | Web dashboard: token every chat message must carry |
@@ -513,7 +527,8 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `responder.py`: shows the streaming reply and speaks it one sentence at a time.
 - `smarthome.py`: Home Assistant control, intercom announcements and the demo house.
 - `music.py`: music on the house's speakers through Music Assistant.
-- `rooms.py`: follow me: which room you're in, from motion sensors, and moving the music with you.
+- `rooms.py`: follow me: which room you're in, from motion sensors or `JARVIS_ROOM`, and moving the music with you.
+- `multiroom.py`: with a Jarvis in several rooms, only the one that heard you best answers.
 - `briefing.py`: the morning briefing and its daily schedule.
 - `googleapps.py`: Google Calendar and Gmail, and the demo calendar and inbox.
 - `voice.py`: wake word and speech-to-text, on one microphone stream.
@@ -528,7 +543,7 @@ If a safety filter declines a Claude request, the app automatically retries it o
 
 ## Ideas for what to build next
 
-1. **Room-aware replies:** with a voice satellite in each room (ESPHome or Wyoming), answer from the speaker in the room you spoke in
+1. **Shared memory between rooms:** one Jarvis keeps the memories and reminders, and the others in the house use them
 2. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
 3. **Know who's talking:** recognize each family member's voice, so only you can approve risky actions
 

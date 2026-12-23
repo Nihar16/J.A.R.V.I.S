@@ -9,8 +9,12 @@ first word of its name instead ("Kitchen Motion" goes with "Kitchen Speaker").
 Motion sensors can't tell people apart, so this works best when you're the one moving.
 Music only moves when exactly one speaker is playing, so it won't take over someone else's.
 
+With a Jarvis in more than one room, set JARVIS_ROOM on each (e.g. JARVIS_ROOM=kitchen). Then
+"turn on the light" means that room's light, and "here" means that room, without motion sensors.
+
 Settings (optional):
     JARVIS_FOLLOW_ME=1   start with music following you (otherwise say "follow me with the music")
+    JARVIS_ROOM          the room this Jarvis is in, e.g. kitchen
 """
 
 import datetime as dt
@@ -30,6 +34,8 @@ GENERIC_WORDS = {"the", "motion", "presence", "occupancy", "sensor", "detector",
                  "room", "mini", "home", "nest", "echo", "sonos", "homepod", "player"}
 
 following = os.getenv("JARVIS_FOLLOW_ME", "").strip().lower() in ("1", "true", "yes", "on")
+THIS_ROOM = os.getenv("JARVIS_ROOM", "").strip()
+_devices_cache = {"at": 0, "devices": None}
 _thread = None
 _last = {"room": None, "seen": 0, "moved_to": None}
 
@@ -88,8 +94,57 @@ def current_room(all_rooms=None):
     return best
 
 
+def _this_room_key(all_rooms):
+    """The key in rooms() for JARVIS_ROOM ('Living Room', 'living room' and 'living_room' all match), or None."""
+    wanted = THIS_ROOM.lower().replace("_", " ")
+    for key, room in all_rooms.items():
+        if wanted in (key, room["name"].lower()):
+            return key
+    return None
+
+
+def room_devices():
+    """Devices in JARVIS_ROOM's area (or with the room's name in theirs). Cached for 5 minutes."""
+    if not THIS_ROOM or smarthome.home is None:
+        return []
+    if _devices_cache["devices"] is not None and time.monotonic() - _devices_cache["at"] < 300:
+        return _devices_cache["devices"]
+    ents = [e for e in smarthome.home.states() if e["entity_id"].split(".")[0] in smarthome.DOMAINS]
+    try:
+        areas = smarthome.home.areas([e["entity_id"] for e in ents])
+    except Exception:
+        areas = {}
+    wanted = THIS_ROOM.lower().replace("_", " ")
+    found = [e for e in ents if (areas.get(e["entity_id"]) or "").lower() == wanted
+             or (not areas.get(e["entity_id"]) and wanted in (_name(e) + " " + e["entity_id"]).lower().replace("_", " "))]
+    _devices_cache.update(at=time.monotonic(), devices=found)
+    return found
+
+
+def prompt_hint():
+    """For the system prompt: where this Jarvis is, and what's in that room."""
+    if not THIS_ROOM:
+        return ""
+    hint = (f" You are the Jarvis in the {THIS_ROOM}, so the user is in the {THIS_ROOM}. When they don't say which "
+            f"room ('turn on the light', 'close the blinds'), they mean devices in the {THIS_ROOM}.")
+    try:
+        devices = room_devices()
+    except Exception:
+        return hint
+    if devices:
+        hint += f" Devices in the {THIS_ROOM}: " + ", ".join(f"{_name(d)} ({d['entity_id']})" for d in devices[:40]) + "."
+    return hint
+
+
 def _speakers_here():
     all_rooms = rooms()
+    if THIS_ROOM:  # the room this Jarvis is in: no guessing needed
+        key = _this_room_key(all_rooms)
+        speakers = [s for s in all_rooms[key]["speakers"] if s["state"] != "unavailable"] if key else []
+        if not speakers:
+            raise ValueError(f"there's no speaker in the {THIS_ROOM} in Home Assistant, so name a room instead")
+        import music
+        return [s for s in speakers if music._is_music_assistant(s)] or speakers
     key = current_room(all_rooms)
     if key is None:
         raise ValueError("no motion sensor has seen anyone recently, so Jarvis doesn't know which room the user "
@@ -154,15 +209,26 @@ def start():
 
 
 def status_line():
-    if smarthome.home is None:
-        return None
-    return "Follow me: music follows you from room to room" if following else None
+    lines = []
+    if THIS_ROOM:
+        try:
+            count = len(room_devices()) if smarthome.home is not None else 0
+            lines.append(f"Room: {THIS_ROOM}" + (f" ({count} smart home device{'s' if count != 1 else ''} here)" if count else
+                         " (no smart home devices found here: put them in this area in Home Assistant)"
+                         if smarthome.home is not None else ""))
+        except Exception as e:
+            lines.append(f"Room: {THIS_ROOM} (couldn't read its devices: {e.__class__.__name__})")
+    if smarthome.home is not None and following:
+        lines.append("Follow me: music follows you from room to room")
+    return "\n".join(lines) or None
 
 
 if smarthome.home is not None:
 
     @tool("Say which room the user seems to be in, from the motion and presence sensors.")
     def which_room():
+        if THIS_ROOM:
+            return f"The {THIS_ROOM}: the user is talking to the Jarvis there."
         all_rooms = rooms()
         key = current_room(all_rooms)
         if key is None:

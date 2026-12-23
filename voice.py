@@ -9,6 +9,7 @@ One microphone stream feeds everything, so you can say "Hey Jarvis, turn on the 
 in one breath without the start of your command getting cut off.
 """
 
+import collections
 import os
 import queue
 import re
@@ -74,15 +75,21 @@ class Voice:
         return Model(wakeword_models=["hey_jarvis"], inference_framework="onnx")
 
     def wait_for_wake_word(self):
-        """Block until someone says the wake word. Returns the confidence score."""
+        """Block until someone says the wake word. Returns the confidence score.
+        Also sets self.wake_loudness: how loud the last second was, to compare rooms (multiroom.py)."""
         threshold = float(os.getenv("JARVIS_WAKE_THRESHOLD", "0.5"))
         self.drain()
         self.wake_model.reset()
+        recent = collections.deque(maxlen=12)  # about a second of audio
         while True:
-            scores = self.wake_model.predict(self.audio_q.get())
+            chunk = self.audio_q.get()
+            recent.append(chunk)
+            scores = self.wake_model.predict(chunk)
             best = max(scores.values())
             if best >= threshold:
                 self.wake_model.reset()  # so the same "hey jarvis" doesn't trigger twice
+                samples = np.concatenate(recent).astype(np.float32) / 32768
+                self.wake_loudness = float(np.sqrt(np.mean(samples ** 2)))
                 return best
 
     def chime(self):
