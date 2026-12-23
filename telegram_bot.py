@@ -11,6 +11,9 @@ Setup (see README):
 Run it on its own:        python telegram_bot.py
 Or alongside the voice:   it starts by itself in jarvis.py when JARVIS_TELEGRAM_TOKEN is set.
 
+Voice messages work too: Jarvis transcribes them with Whisper and answers with a voice note in
+its Piper voice (needs requirements-voice.txt; JARVIS_TELEGRAM_VOICE_REPLIES=0 for text only).
+
 Only the user IDs in JARVIS_TELEGRAM_USERS can use it. Risky actions (unlocking a door, sending
 an email, running a command) are refused, unless JARVIS_VOICE_PIN is set: then Jarvis asks for
 the PIN in the chat and deletes your message with it straight away.
@@ -28,11 +31,22 @@ import requests
 import approval
 import brains
 import tools
+import voicenotes
 
 API = os.getenv("JARVIS_TELEGRAM_API", "https://api.telegram.org").rstrip("/")  # or your own Bot API server
 TOKEN = os.getenv("JARVIS_TELEGRAM_TOKEN", "").strip()
 MAX_LENGTH = 4000  # Telegram's limit is 4096 characters a message
 PIN_WAIT = 90  # seconds to type the PIN
+MAX_VOICE_SECONDS = 300  # longer voice messages aren't transcribed
+CAPTION_LENGTH = 1024  # Telegram's limit for the text under a voice note
+
+
+def voice_replies():
+    """'voice' (answer voice messages with a voice note), 'always', or 'off'."""
+    value = os.getenv("JARVIS_TELEGRAM_VOICE_REPLIES", "1").strip().lower()
+    if value in ("0", "off", "no", "false", "never"):
+        return "off"
+    return "always" if value == "always" else "voice"
 
 
 def allowed_users():
@@ -46,6 +60,7 @@ def allowed_users():
 class Bot:
     def __init__(self, token, users, make_brain):
         self.url = f"{API}/bot{token}"
+        self.file_url = f"{API}/file/bot{token}"
         self.users = users
         self.make_brain = make_brain
         self.chats = {}  # chat id -> Chat
@@ -60,6 +75,23 @@ class Bot:
         if not body.get("ok"):
             raise RuntimeError(f"Telegram {method}: {body.get('description', r.status_code)}")
         return body["result"]
+
+    def download(self, file_id):
+        """A file someone sent the bot (e.g. a voice message), as bytes."""
+        path = self.api("getFile", file_id=file_id)["file_path"]
+        r = requests.get(f"{self.file_url}/{path}", timeout=60)
+        r.raise_for_status()
+        return r.content
+
+    def send_voice(self, chat_id, ogg, caption=None):
+        params = {"chat_id": chat_id}
+        if caption:
+            params["caption"] = caption
+        r = requests.post(f"{self.url}/sendVoice", data=params, timeout=60,
+                          files={"voice": ("jarvis.ogg", ogg, "audio/ogg")})
+        body = r.json()
+        if not body.get("ok"):
+            raise RuntimeError(f"Telegram sendVoice: {body.get('description', r.status_code)}")
 
     def send(self, chat_id, text):
         text = text.strip() or "Done."
@@ -77,8 +109,8 @@ class Bot:
 
     def handle(self, update):
         msg = update.get("message") or {}
-        text, chat, sender = msg.get("text"), msg.get("chat", {}), msg.get("from", {})
-        if not text or chat.get("type") != "private":
+        chat, sender = msg.get("chat", {}), msg.get("from", {})
+        if not (msg.get("text") or msg.get("voice") or msg.get("audio")) or chat.get("type") != "private":
             return  # photos, stickers, groups: not handled
         if sender.get("id") not in self.users:
             print(f"(Telegram: refused a message from user {sender.get('id')} (@{sender.get('username', '?')}); "
@@ -132,11 +164,12 @@ class Chat:
         if self.waiting_for_reply is not None:
             self.waiting_for_reply.put(msg)
         else:
-            self.inbox.put(msg["text"])
+            self.inbox.put(msg)
 
     # approval.VoicePin talks to a "voice"; in a chat, speaking is a message and listening is the reply
     def speak(self, text):
-        self.bot.send(self.id, text.replace("say your PIN", "type your PIN").replace("say no", "type no"))
+        how = "type or say" if voicenotes.available() is None else "type"
+        self.bot.send(self.id, text.replace("say your PIN", f"{how} your PIN").replace("say no", f"{how} no"))
 
     def chime(self):
         pass
@@ -153,23 +186,82 @@ class Chat:
             self.bot.api("deleteMessage", chat_id=self.id, message_id=msg["message_id"])
         except (requests.RequestException, RuntimeError, KeyError):
             pass
-        return msg.get("text", "")
+        if msg.get("text"):
+            return msg["text"]
+        try:  # a spoken PIN: never printed or shown, only checked
+            return self.hear(msg)
+        except Exception:
+            return ""
+
+    def hear(self, msg):
+        """The words in a voice message. Raises ValueError with a message for the user."""
+        note = msg.get("voice") or msg.get("audio") or {}
+        trouble = voicenotes.available()
+        if trouble:
+            raise ValueError(f"I can't listen to voice messages here yet: {trouble}. Please type it instead.")
+        if note.get("duration", 0) > MAX_VOICE_SECONDS:
+            raise ValueError(f"That's a long one. I only listen to voice messages up to {MAX_VOICE_SECONDS // 60} minutes.")
+        if note.get("file_size", 0) > 20_000_000:  # bots can't download bigger files
+            raise ValueError("That file is too big for me to download.")
+        return voicenotes.transcribe(self.bot.download(note["file_id"]))
 
     def _work(self):
         tools.local.approve = self.approve  # risky actions: the PIN in this chat, or refused
         while True:
-            text = self.inbox.get().strip()
+            msg = self.inbox.get()
             try:
-                self.bot.send(self.id, self.answer(text))
+                self.turn(msg)
             except Exception as e:  # never let one bad turn stop the chat
                 print(f"(Telegram turn failed: {e.__class__.__name__}: {e})")
                 self.bot.send(self.id, "Sorry, something went wrong with that one.")
+
+    def turn(self, msg):
+        spoken = not msg.get("text")
+        if spoken:
+            self.action("typing")
+            try:
+                text = self.hear(msg)
+            except ValueError as e:
+                return self.bot.send(self.id, str(e))
+            if not text:
+                return self.bot.send(self.id, "I couldn't make out any words in that. Could you try again?")
+            heard = f'🎤 "{text}"'
+        else:
+            text, heard = msg["text"].strip(), ""
+        reply = self.answer(text)
+        mode = voice_replies()
+        if text.startswith("/") or mode == "off" or (mode == "voice" and not spoken):
+            return self.bot.send(self.id, f"{heard}\n\n{reply}" if heard else reply)
+        self.reply_with_voice(reply, heard)
+
+    def reply_with_voice(self, reply, heard):
+        """A voice note, with the reply as its caption (or as a message after it, if it's long)."""
+        caption = f"{heard}\n\n{reply}" if heard else reply
+        try:
+            self.action("record_voice")
+            ogg = voicenotes.voice_note(reply)
+        except Exception as e:  # no Piper here, an unusual reply...: the text still gets there
+            print(f"(couldn't make a voice reply: {e.__class__.__name__}: {e})")
+            return self.bot.send(self.id, caption)
+        try:
+            self.bot.send_voice(self.id, ogg, caption if len(caption) <= CAPTION_LENGTH else heard or None)
+        except (requests.RequestException, RuntimeError, ValueError) as e:
+            print(f"(couldn't send a voice reply: {e})")
+            return self.bot.send(self.id, caption)
+        if len(caption) > CAPTION_LENGTH:
+            self.bot.send(self.id, reply)
+
+    def action(self, what):
+        try:  # "Jarvis is typing..." / "recording a voice message..."
+            self.bot.api("sendChatAction", chat_id=self.id, action=what)
+        except (requests.RequestException, RuntimeError):
+            pass
 
     def answer(self, text):
         command = text.split()[0].split("@")[0].lower() if text.startswith("/") else ""
         if command == "/start":
             return ("Hello, I'm Jarvis. Ask me anything, or tell me what to do: \"turn off the lights\", "
-                    "\"remind me to call Mom at 6\". /reset starts a new conversation, /memory shows what I remember.")
+                    "\"remind me to call Mom at 6\". You can send me voice messages too. /reset starts a new conversation, /memory shows what I remember.")
         if command == "/reset":
             self.brain = None
             return "Okay, fresh start. (What I remember about you stays.)"
@@ -178,10 +270,7 @@ class Chat:
             return "\n".join(f"- {m}" for m in memories) if memories else "Nothing remembered yet."
         if self.brain is None:
             self.brain = self.bot.make_brain()
-        try:
-            self.bot.api("sendChatAction", chat_id=self.id, action="typing")
-        except (requests.RequestException, RuntimeError):
-            pass
+        self.action("typing")
         return self.brain.chat(text, on_text=lambda chunk: None, on_tool=lambda name, args: None)
 
 
@@ -213,7 +302,10 @@ def start(brain_kind="auto", reminders_too=False):
     who = f"{len(users)} {'person' if len(users) == 1 else 'people'}" if users else \
           "nobody yet: message the bot to get your user ID, then set JARVIS_TELEGRAM_USERS"
     name = f"@{me['username']}" if me.get("username") else "the bot"
-    return f"Telegram: {name} is answering ({who})" + (", and sends reminders" if reminders_too else "")
+    trouble = voicenotes.available()
+    voice = f"; voice messages off: {trouble}" if trouble else \
+            "; voice messages: understood" + ("" if voice_replies() == "off" else ", answered with a voice note")
+    return f"Telegram: {name} is answering ({who}){', and sends reminders' if reminders_too else ''}{voice}"
 
 
 def main():

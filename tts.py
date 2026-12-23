@@ -77,13 +77,14 @@ def _voice_files(download_voice):
     return model, config
 
 
-def _load_piper():
+def _load_piper(need_speaker=True):
     global _piper
     PiperVoice, _, download_voice = _import_piper()
-    import audio  # noqa: F401  (fail now, not mid-sentence, if audio output is missing)
-
-    model, config = _voice_files(download_voice)
-    _piper = PiperVoice.load(model, config_path=config)
+    if need_speaker:
+        import audio  # noqa: F401  (fail now, not mid-sentence, if audio output is missing)
+    if _piper is None:
+        model, config = _voice_files(download_voice)
+        _piper = PiperVoice.load(model, config_path=config)
 
 
 def prepare():
@@ -153,6 +154,22 @@ def _speak_piper(text):
         for chunk in _piper.synthesize(text, syn_config=settings):
             out.write(convert(chunk.audio_int16_array).reshape(-1, 1))
         out.write(convert(np.zeros(int(rate * 0.15), dtype=np.int16)).reshape(-1, 1))  # don't clip the last word
+
+
+def synthesize(text):
+    """Piper's voice as audio, without playing it (e.g. for a Telegram voice note).
+    Returns (int16 numpy array, sample rate). Raises ImportError or another error if Piper can't run."""
+    import numpy as np
+
+    text = clean_for_speech(text)
+    with _lock:
+        _load_piper(need_speaker=False)
+        _, SynthesisConfig, _ = _import_piper()
+        speed = float(os.getenv("JARVIS_VOICE_SPEED", "1.0")) or 1.0
+        chunks = [c.audio_int16_array for c in _piper.synthesize(text, syn_config=SynthesisConfig(length_scale=1.0 / speed))]
+    rate = _piper.config.sample_rate
+    chunks.append(np.zeros(int(rate * 0.15), dtype=np.int16))
+    return np.concatenate(chunks), rate
 
 
 def _speak_system(text):
