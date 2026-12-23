@@ -1,6 +1,6 @@
 # J.A.R.V.I.S.
 
-A personal AI assistant you can type or talk to. It runs on Windows, macOS and Linux, or always-on on a [Raspberry Pi](#8-always-on-raspberry-pi), and can use either brain:
+A personal AI assistant you can type or talk to. It runs on Windows, macOS and Linux, or always-on on a [Raspberry Pi](#8-always-on-raspberry-pi), has a [web dashboard](#9-web-dashboard) for any browser, and can use either brain:
 
 - **Claude** (cloud): the smartest option, with a small cost per message
 - **Ollama** (local): free and private, runs on your own computer
