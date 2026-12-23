@@ -15,9 +15,9 @@ import re
 import threading
 
 import numpy as np
-import sounddevice as sd
 from faster_whisper import WhisperModel
 
+import audio
 import tts
 
 SAMPLE_RATE = 16000
@@ -37,14 +37,11 @@ class Voice:
 
         # ~16 s buffer; older audio is dropped so memory never grows
         self.audio_q = queue.Queue(maxsize=200)
-        self.stream = sd.InputStream(samplerate=SAMPLE_RATE, channels=1, dtype="int16",
-                                     blocksize=CHUNK, callback=self._on_audio)
-        self.stream.start()
+        self.stream = audio.open_input(SAMPLE_RATE, CHUNK, self._on_audio)
 
     # ---------------------------------------------------------------- audio input
 
-    def _on_audio(self, indata, frames, time_info, status):
-        chunk = indata[:, 0].copy()
+    def _on_audio(self, chunk):
         try:
             self.audio_q.put_nowait(chunk)
         except queue.Full:
@@ -91,11 +88,14 @@ class Voice:
     def chime(self):
         """A short 'I'm listening' beep."""
         t = np.linspace(0, 0.12, int(SAMPLE_RATE * 0.12), endpoint=False)
-        tone = 0.25 * np.sin(2 * np.pi * 880 * t) * np.hanning(t.size)
-        try:
-            sd.play(tone.astype(np.float32), SAMPLE_RATE)  # non-blocking
-        except Exception:
-            pass  # no speakers? no problem
+        tone = (8000 * np.sin(2 * np.pi * 880 * t) * np.hanning(t.size)).astype(np.int16)
+
+        def beep():
+            try:
+                audio.play(tone, SAMPLE_RATE)
+            except Exception:
+                pass  # no speakers? no problem
+        threading.Thread(target=beep, daemon=True).start()  # don't make listening wait
 
     # ---------------------------------------------------------------- speech to text
 

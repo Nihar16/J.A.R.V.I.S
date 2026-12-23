@@ -1,6 +1,6 @@
 # J.A.R.V.I.S.
 
-A personal AI assistant you can type or talk to. It runs on Windows, macOS and Linux, and can use either brain:
+A personal AI assistant you can type or talk to. It runs on Windows, macOS and Linux, or always-on on a [Raspberry Pi](#8-always-on-raspberry-pi), and can use either brain:
 
 - **Claude** (cloud): the smartest option, with a small cost per message
 - **Ollama** (local): free and private, runs on your own computer
@@ -237,7 +237,7 @@ Jarvis can sum up your day in a few spoken sentences: the weather (and whether t
 
 1. **Just ask:** *"Good morning"*, *"Brief me"* or *"What's my day like?"* This works by voice too: *"Hey Jarvis, good morning."*
 2. **Type `/briefing`** in the chat.
-3. **Automatically every day:** set a time and keep Jarvis running (e.g. in `--wake` mode). If Jarvis starts up to 3 hours late, it still briefs you, and it never briefs twice in one day.
+3. **Automatically every day:** set a time and keep Jarvis running (e.g. in `--wake` mode, or always-on on a Raspberry Pi). If Jarvis starts up to 3 hours late, it still briefs you, and it never briefs twice in one day.
 
    On Windows:
 
@@ -271,6 +271,67 @@ macOS / Linux (cron): run `crontab -e` and add this line. Cron doesn't see your 
 
 Headlines, email subjects and event titles are written by other people, so the briefing is written in a separate request where the brain has **no tools at all**. Nothing in a headline or an email can make it take an action.
 
+## 8. Always on (Raspberry Pi)
+
+Put Jarvis on a Raspberry Pi with a microphone and a speaker, and it listens for "Hey Jarvis" all day. It starts by itself when the Pi powers on, restarts itself if anything goes wrong, and gives your morning briefing out loud. The same steps work on any always-on Linux machine running Debian or Ubuntu.
+
+**What you need:**
+- **A Raspberry Pi 5** (4 GB or more) is best. A Pi 4 (4 GB) works too, a bit slower.
+- **Raspberry Pi OS (64-bit)**, Bookworm or newer. The Lite version (no desktop) is fine. Set it up with [Raspberry Pi Imager](https://www.raspberrypi.com/software/), turning on Wi-Fi and SSH there.
+- **A USB microphone and a speaker.** A USB conference speakerphone (one device with both) works best, because it filters out Jarvis's own voice. Otherwise any USB mic plus a speaker on the headphone jack, USB or Bluetooth.
+- **A Claude API key** from [platform.claude.com](https://platform.claude.com). Local Ollama models are too slow on a Pi's CPU, but you can point Jarvis at Ollama on another computer (see `jarvis.env`).
+
+**Install** (on the Pi, over SSH or in a terminal):
+
+```bash
+git clone https://github.com/Nihar16/J.A.R.V.I.S.git jarvis
+```
+
+```bash
+cd jarvis && bash pi/install.sh
+```
+
+The installer sets up everything (system packages, Python packages, the speech models, about 220 MB) and makes Jarvis start at boot. It can take 10 minutes or more on a Pi. At the end it asks you to add your API key:
+
+```bash
+nano jarvis.env
+```
+
+Paste your key after `ANTHROPIC_API_KEY=`, save with **Ctrl+O**, **Enter**, **Ctrl+X**, then check your mic and speaker:
+
+```bash
+.venv/bin/python pi/check_audio.py
+```
+
+It records 3 seconds, plays them back and says a test sentence. Then start Jarvis:
+
+```bash
+systemctl --user start jarvis
+```
+
+Say **"Hey Jarvis"**. From now on it starts by itself whenever the Pi turns on.
+
+**Everyday commands:**
+
+| To... | Run |
+|---|---|
+| See what it's hearing and saying | `journalctl --user -u jarvis -f` |
+| Apply changes to `jarvis.env` | `systemctl --user restart jarvis` |
+| Stop it / start it | `systemctl --user stop jarvis` / `systemctl --user start jarvis` |
+| Stop it starting at boot | `systemctl --user disable jarvis` |
+| Update to the latest version | `git pull && bash pi/install.sh` |
+
+**How always-on mode differs** (`python jarvis.py --always-on`, which the service runs):
+- Saying **"goodbye"** ends the conversation, and Jarvis goes back to waiting for "Hey Jarvis" instead of quitting.
+- **Risky actions are refused**, because nobody is at a keyboard to type **y**. Jarvis says so and suggests another way, for example unlocking the door in the Home Assistant app. Everything else works as usual.
+- If a request fails, Jarvis says sorry and keeps listening. If the microphone isn't ready at boot, it tries again every 10 seconds.
+
+**If something's wrong:**
+- **Wrong microphone or speaker:** run `.venv/bin/python pi/check_audio.py --list`, then set `JARVIS_MIC` and `JARVIS_SPEAKER` in `jarvis.env` to a device number or part of its name (e.g. `USB`). Devices that only work at 44.1 or 48 kHz are handled automatically.
+- **Too quiet, or it doesn't hear you:** run `alsamixer`, press **F6** to choose your sound card, and raise the levels (**F4** shows the microphone). You can also lower `JARVIS_WAKE_THRESHOLD`.
+- **Slow to answer on a Pi 4:** set `JARVIS_WHISPER_MODEL=tiny.en` and `JARVIS_PIPER_VOICE=en_GB-alan-low` in `jarvis.env`.
+- **"Device busy" in check_audio:** stop the service first (`systemctl --user stop jarvis`). Only one program can use a USB microphone at a time.
+
 ## Settings (environment variables)
 
 | Variable | Default | What it does |
@@ -293,6 +354,9 @@ Headlines, email subjects and event titles are written by other people, so the b
 | `JARVIS_TTS` | `auto` | Voice engine: `auto` (Piper if installed), `piper`, or `system` |
 | `JARVIS_PIPER_VOICE` | `en_GB-alan-medium` | Piper voice name, or the path to an `.onnx` voice file |
 | `JARVIS_VOICE_SPEED` | `1.0` | How fast Piper talks |
+| `JARVIS_BRAIN` | `auto` | Which brain to start with: `auto`, `claude` or `ollama` (same as `--brain`) |
+| `JARVIS_MIC` | *(default)* | Microphone: a device number or part of its name (`python -m sounddevice` lists them) |
+| `JARVIS_SPEAKER` | *(default)* | Speaker, chosen the same way |
 
 If a safety filter declines a Claude request, the app automatically retries it on Anthropic's recommended fallback model (`fallbacks: "default"`).
 
@@ -323,13 +387,15 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `googleapps.py`: Google Calendar and Gmail, and the demo calendar and inbox.
 - `voice.py`: wake word and speech-to-text, on one microphone stream.
 - `tts.py`: Jarvis's voice (Piper, or the built-in system voice as a backup).
+- `audio.py`: chooses the microphone and speaker, and converts sample rates for devices that need it.
+- `pi/`: the Raspberry Pi installer, background service, settings template and audio check.
 - `data/`: memories, notes, voices, your Google login and the briefing schedule (stays on your computer).
 
 ## Ideas for what to build next
 
 1. **Reminders that speak:** "remind me to call Mom when I get home" using your phone's location in Home Assistant
 2. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
-3. **Always on:** run it on a Raspberry Pi or a home server (`--wake` mode is built for this)
+3. **Approve by voice:** a spoken PIN for risky actions in always-on mode, so you can unlock the door without a keyboard
 
 ## License
 
