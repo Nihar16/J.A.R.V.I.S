@@ -74,7 +74,11 @@ class DemoHome:
             e("cover.garage_door", "closed", "Garage Door", device_class="garage"),
             e("cover.living_room_blinds", "open", "Living Room Blinds"),
             e("lock.front_door", "locked", "Front Door Lock"),
-            e("media_player.tv", "off", "Living Room TV"),
+            e("media_player.tv", "off", "Living Room TV", device_class="tv"),
+            e("media_player.kitchen_speaker", "idle", "Kitchen Speaker", device_class="speaker"),
+            e("media_player.bedroom_speaker", "idle", "Bedroom Speaker", device_class="speaker"),
+            e("media_player.office_speaker", "unavailable", "Office Speaker", device_class="speaker"),
+            e("tts.piper", "unknown", "Piper"),  # a text-to-speech engine, used for announcements
             e("sensor.outdoor_temperature", "12.4", "Outdoor Temperature", unit_of_measurement="°C"),
             e("binary_sensor.front_door_motion", "off", "Front Door Motion"),
             e("scene.movie_night", "scening", "Movie Night"),
@@ -107,6 +111,10 @@ class DemoHome:
         return copy.deepcopy(self.entities.get(entity_id))
 
     def call(self, domain, service, data):
+        if domain == "tts":  # an announcement
+            names = [_name(self.entities[i]) for i in data["media_player_entity_id"]]
+            print(f"   📢 [demo] {', '.join(names)}: \"{data['message']}\"")
+            return
         if domain == "notify":  # e.g. a reminder sent to the phone app
             print(f"   📱 [demo] phone notification ({service}): {data.get('message')}")
             return
@@ -289,6 +297,73 @@ if home is not None:
             return f"{_name(ent)} is not a thermostat."
         home.call("climate", "set_temperature", {"entity_id": ent["entity_id"], "temperature": temperature})
         return f"{_name(ent)} set to {temperature}°."
+
+
+# ---------------------------------------------------------------- intercom announcements
+
+EVERYWHERE = ("everywhere", "all", "everyone", "the whole house", "whole house", "all speakers", "every room", "")
+
+
+def _speakers(where):
+    """'everywhere' -> every speaker that's on the network (JARVIS_ANNOUNCE_SPEAKERS if set; TVs are left out).
+    Otherwise a list of names: 'kitchen', 'kitchen and bedroom', 'media_player.den'."""
+    players = [e for e in home.states() if e["entity_id"].startswith("media_player.")]
+    if where.lower().strip() in EVERYWHERE:
+        chosen = os.getenv("JARVIS_ANNOUNCE_SPEAKERS", "").strip()
+        if chosen:
+            where = chosen
+        else:
+            found = [p for p in players if p["attributes"].get("device_class") != "tv"
+                     and p["state"] != "unavailable"]
+            if not found:
+                raise ValueError("Home Assistant has no speakers available (media players that aren't TVs)")
+            return found
+    found = []
+    for part in where.replace(" and ", ",").split(","):
+        # "the kids' room" -> "kids": match on the room or speaker's own name
+        words = [w for w in part.lower().replace("'s", "").replace("'", "").split()
+                 if w not in ("the", "in", "room", "speaker", "speakers")]
+        part = " ".join(words)
+        if part:
+            ent = _resolve(part, ("media_player",))
+            if ent not in found:
+                found.append(ent)
+    if not found:
+        raise ValueError("say which speakers, or 'everywhere'")
+    return found
+
+
+def _tts_engine():
+    """The Home Assistant text-to-speech engine to use: JARVIS_TTS_ENGINE, or the first one it has."""
+    chosen = os.getenv("JARVIS_TTS_ENGINE", "").strip()
+    if chosen:
+        return chosen if chosen.startswith("tts.") else "tts." + chosen
+    engines = sorted(e["entity_id"] for e in home.states() if e["entity_id"].startswith("tts."))
+    if not engines:
+        raise ValueError("Home Assistant has no text-to-speech engine. Add one under Settings > Devices & services, "
+                         "e.g. Piper or Google Translate text-to-speech")
+    return engines[0]
+
+
+if home is not None:
+
+    @tool("Announce a message out loud on the speakers around the house, like an intercom: 'tell everyone dinner's "
+          "ready', 'tell the kids' room to get ready for school'. Speaks the exact message, so word it the way it "
+          "should be heard.",
+          {"message": {"type": "string", "description": "What to say, e.g. 'Dinner is ready!'"},
+           "speakers": {"type": "string",
+                        "description": "Where: 'everywhere' (default), or room or speaker names, e.g. 'kitchen and bedroom'."}},
+          optional=("speakers",))
+    def announce(message, speakers="everywhere"):
+        targets = _speakers(speakers)
+        down = [_name(t) for t in targets if t["state"] == "unavailable"]
+        targets = [t for t in targets if t["state"] != "unavailable"]
+        if not targets:
+            return f"Couldn't announce: {', '.join(down)} {'is' if len(down) == 1 else 'are'} offline."
+        home.call("tts", "speak", {"entity_id": _tts_engine(), "message": message.strip(),
+                                   "media_player_entity_id": [t["entity_id"] for t in targets]})
+        note = f" ({', '.join(down)} {'is' if len(down) == 1 else 'are'} offline.)" if down else ""
+        return f"Announced on {', '.join(_name(t) for t in targets)}.{note}"
 
 
 def status_line():

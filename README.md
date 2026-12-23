@@ -166,6 +166,7 @@ Then run `python jarvis.py` and try:
 - *"Movie time"* (activates a scene)
 - *"I'm going to bed"* (Jarvis works out which devices to switch off)
 - *"Unlock the front door"* (asks you to confirm first)
+- *"Tell everyone dinner's ready"* (see the intercom below)
 
 **Connect your real home:**
 1. Install Home Assistant on a Raspberry Pi, an old PC or in Docker ([guide](https://www.home-assistant.io/installation/)), then add your devices in its app.
@@ -175,6 +176,14 @@ Then run `python jarvis.py` and try:
    - `HA_TOKEN` = the token you copied
 
 The startup screen shows which mode is active.
+
+**Intercom announcements:** Jarvis can speak a message on the speakers around your house, such as Sonos, Google Nest, Echo (through Alexa Media Player) or any other speaker Home Assistant can play on:
+
+- *"Tell everyone dinner's ready."*
+- *"Announce in the kids' room that it's time to get ready for school."*
+- *"Say 'I'm on my way up' on the bedroom speaker."*
+
+"Everyone" means every speaker Home Assistant can reach, except TVs. To pick which ones, set `JARVIS_ANNOUNCE_SPEAKERS`, e.g. `kitchen, bedroom, media_player.den`. Home Assistant needs a text-to-speech engine for this. Add one under **Settings > Devices & services**: Piper runs on your own hardware, and Google Translate text-to-speech needs nothing to set up. If you have more than one, set `JARVIS_TTS_ENGINE`, e.g. `tts.piper`. In the demo house, announcements are printed instead.
 
 **Safety:** unlocking doors and opening garage doors or gates always asks for your **y** first, whichever brain is running. To change what counts as risky, edit `_is_risky()` in `smarthome.py`. Treat the token like a password: anyone who has it can control your home.
 
@@ -444,6 +453,8 @@ Then it goes like this:
 | `JARVIS_SPEAKER` | *(default)* | Speaker, chosen the same way |
 | `JARVIS_VOICE_PIN` | *(off)* | 4 to 8 digits to approve risky actions by voice in hands-free mode |
 | `JARVIS_PERSON` | *(the only person)* | Your person in Home Assistant, e.g. `person.sam`, for place reminders |
+| `JARVIS_ANNOUNCE_SPEAKERS` | *(every speaker but TVs)* | Speakers "everyone" means for announcements, e.g. `kitchen, bedroom` |
+| `JARVIS_TTS_ENGINE` | *(the first one)* | Home Assistant text-to-speech engine for announcements, e.g. `tts.piper` |
 | `JARVIS_PHONE_NOTIFY` | *(off)* | Home Assistant notify service to also send place reminders to your phone, e.g. `mobile_app_pixel_8` |
 | `JARVIS_WEB_TOKEN` | *(none)* | Web dashboard: token every chat message must carry |
 | `JARVIS_WEB_HOST` | `127.0.0.1` | Web dashboard: address to listen on (`0.0.0.0` = your whole network) |
@@ -488,7 +499,7 @@ If a safety filter declines a Claude request, the app automatically retries it o
 
 ## Ideas for what to build next
 
-1. **Intercom:** "tell everyone dinner's ready" plays the message on every speaker in the house (Home Assistant media players)
+1. **Music:** "play some jazz in the kitchen" through [Music Assistant](https://music-assistant.io/) in Home Assistant
 2. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
 3. **Know who's talking:** recognize each family member's voice, so only you can approve risky actions
 
