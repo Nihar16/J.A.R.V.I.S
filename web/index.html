@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>J.A.R.V.I.S UI</title>
+<link rel="stylesheet" href="css/style.css">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<meta name="theme-color" content="#060b10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+</head>
+<body>
+<!-- Boot screen: shown on load (turn off in Control > BOOT SCREEN). Click or press any key to skip. -->
+<div id="boot" hidden aria-label="Jarvis is starting">
+<div class="bring"><i></i><i></i><i></i><b></b></div>
+<h1>J.A.R.V.I.S</h1>
+<div class="blog" id="blog"></div>
+<div class="bbar"><i id="bbar"></i></div>
+<div class="bfoot"><span id="bpct">0%</span><span>CLICK OR PRESS ANY KEY TO SKIP</span></div>
+<div class="bdone" id="bdone"></div>
+</div>
+<script data-keep>(function(){var off=false;try{off=localStorage.getItem('jarvis-boot')==='off'}catch(e){}if(!off){document.getElementById('boot').hidden=false;document.documentElement.classList.add('booting')}var h=true;try{h=localStorage.getItem('jarvis-holo')!=='off'}catch(e){}if(h)document.body.classList.add('holo')})();</script>
+<header>
+<div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:12px 22px;border-bottom:1px solid rgba(120,200,220,.14);background:rgba(6,12,16,.9)">
+<div style="min-width:150px"><div style="font:700 17px ui-monospace,Menlo,monospace;letter-spacing:.3em">J.A.R.V.I.S</div><div style="font:12px ui-monospace,Menlo,monospace;color:#7d97a0">6 modules online</div></div>
+<nav class="tabs" style="display:flex;gap:2px;flex-wrap:wrap">
+<span class="tab on">◎ OVERVIEW</span><span class="tab">◇ COMMS</span><span class="tab">⛨ APPROVALS <b class="nb" style="color:#ffa630">3</b></span><span class="tab">▤ TASKS</span><span class="tab">◷ SCHEDULES</span><span class="tab">◍ NEWS</span>
+</nav>
+<div style="margin-left:auto;display:flex;align-items:center;gap:18px;flex-wrap:wrap">
+<div id="pal" style="display:flex;gap:4px;align-items:center;font:12px ui-monospace,Menlo,monospace;letter-spacing:.15em;color:#7d97a0"><span class="pl">PALETTE&nbsp;</span>
+<button data-p="cyan" class="pb">■ CYAN</button><button data-p="blue" class="pb">■ BLUE</button><button data-p="ember" class="pb on">■ EMBER</button><button data-p="ice" class="pb">■ ICE</button></div>
+<div style="text-align:right"><div id="clk" style="white-space:nowrap;font:700 24px ui-monospace,Menlo,monospace;letter-spacing:.06em">8:55:00 AM</div><div id="dte" style="font:11px ui-monospace,Menlo,monospace;color:#7d97a0;letter-spacing:.12em">SUN 20 DEC 2026 PST</div></div>
+</div>
+</div>
+</header>
+
+<main class="shell">
+<div class="col">
+<!-- SAMPLE DATA · Usage limits: sample percentages. Replace the numbers and the filled <i class="f"> segments (20 per bar). -->
+<section class="card"><div class="hd">USAGE LIMITS<span class="tg">OK</span></div><div class="bd">
+<div class="lr"><span><b>CLAUDE</b> DAILY</span><span><em>62%</em> &nbsp;resets 2h 13m</span></div>
+<div class="seg"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i class="mk"></i><i></i><i></i><i></i><i></i></div>
+<div class="lr"><span><b>LOCAL</b> HOME LAB</span><span><em>31%</em> &nbsp;GPU load</span></div>
+<div class="seg"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i class="mk"></i><i></i><i></i><i></i><i></i></div>
+<div class="lr"><span><b>PROXMOX</b> MEMORY</span><span><em>58%</em> &nbsp;of 64 GB</span></div>
+<div class="seg" style="margin-bottom:0"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i class="mk"></i><i></i><i></i><i></i><i></i></div>
+</div></section>
+
+<!-- SAMPLE DATA · Schedule: each row has data-h = hour of day (6.5 = 06:30). The countdown and highlight are computed in js/app.js from these. -->
+<section class="card"><div class="hd">TODAY / SCHEDULE<span class="tg">ON TIME</span></div><div class="bd" style="padding-top:10px">
+<div class="lr" style="padding:6px 10px 10px;font-size:14px"><span>NEXT RUN</span><span style="color:var(--a);font-size:16px"><span id="nxn">Job alert scan</span> in <span id="cd">—</span></span></div>
+<div class="sch" data-h="6.5"><span class="t">6:30 AM</span><span>Morning brief</span><span class="o">BRIEF</span></div>
+<div class="sch" data-h="9"><span class="t">9:00 AM</span><span>Job alert scan</span><span class="o">SCOUT</span></div>
+<div class="sch" data-h="12"><span class="t">12:00 PM</span><span>World news refresh</span><span class="o">NEWS</span></div>
+<div class="sch" data-h="14"><span class="t">2:00 PM</span><span>AppSec lab session</span><span class="o">LAB</span></div>
+<div class="sch" data-h="18"><span class="t">6:00 PM</span><span>French practice</span><span class="o">TUTOR</span></div>
+<div class="sch" data-h="23"><span class="t">11:00 PM</span><span>Home lab backup</span><span class="o">LAB</span></div>
+<div style="padding:8px 10px 0;color:var(--a);font-size:15px">&gt; Scout checks new SOC and AppSec roles every morning.</div>
+</div></section>
+
+<!-- SAMPLE DATA · System pulse: sample stats (messages per hour, context, queue, success rate). -->
+<section class="card"><div class="hd">FLEET PULSE<span class="tg w">CONTEXT WATCH</span></div><div class="bd">
+<div style="display:flex;align-items:center;gap:12px"><span style="font:700 42px ui-monospace,Menlo,monospace" id="mph">24</span><span class="m" style="font-size:12px;color:var(--muted);letter-spacing:.14em">MSGS / H</span>
+<svg viewBox="0 0 200 40" style="flex:1;height:40px" preserveAspectRatio="none"><path d="M0 22 L60 22 L70 18 L78 26 L90 4 L100 36 L108 20 L130 20 L140 16 L150 22 L200 22" fill="none" stroke="var(--a)" stroke-width="2" stroke-dasharray="260" style="animation:ekg 2.4s linear infinite"/></svg></div>
+<div class="lr" style="margin-top:12px"><span>JARVIS CONTEXT WINDOW</span><span style="color:var(--warn)">71%</span></div>
+<div class="seg"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i class="mk"></i><i></i><i></i><i></i><i></i></div>
+<div class="lr"><span>QUEUE DEPTH</span><span style="color:var(--a)">4 jobs</span></div>
+<div class="seg"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<div class="lr"><span>SUCCESS RATE</span><span style="color:var(--a)">97%</span></div>
+<div class="seg"><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i class="f"></i><i></i></div>
+<div class="lr" style="color:var(--a);flex-wrap:wrap"><span>RETRIES 1</span><span>AVG REPLY 3S</span><span>HANDOFFS 12</span></div>
+</div></section>
+
+<!-- SAMPLE DATA · Connected devices: static list. Add or remove <div class="dev"> rows. -->
+<section class="card"><div class="hd">CONNECTED DEVICES<span class="tg">6 ONLINE</span></div><div class="bd" style="padding-top:8px">
+<div class="dev">Discord<span class="gd"></span></div><div class="dev">Telegram<span class="gd"></span></div><div class="dev">Gmail<span class="gd"></span></div><div class="dev">Google Drive<span class="gd"></span></div><div class="dev">Proxmox home lab<span class="gd"></span></div><div class="dev">GitHub<span class="gd"></span></div>
+</div></section>
+<!-- SAMPLE DATA · System resources: demo values move on their own. In the self-hosted setup the stats agent writes data/stats.json and this panel shows real numbers. -->
+<section class="card"><div class="hd">SYSTEM RESOURCES<span class="tg" id="rsrc">DEMO</span></div><div class="bd" style="padding-top:8px">
+<div class="res" data-r="cpu"><div class="lr"><span><b>CPU</b> <i class="rd" id="rd-cpu">8 cores</i></span><span class="rv" id="rv-cpu">--</span></div><div class="rbar" id="rb-cpu"><i></i></div><svg class="spark" viewBox="0 0 40 20" preserveAspectRatio="none"><polyline id="rp-cpu" points=""/></svg></div>
+<div class="res" data-r="ram"><div class="lr"><span><b>RAM</b> <i class="rd" id="rd-ram">of 32 GB</i></span><span class="rv" id="rv-ram">--</span></div><div class="rbar" id="rb-ram"><i></i></div><svg class="spark" viewBox="0 0 40 20" preserveAspectRatio="none"><polyline id="rp-ram" points=""/></svg></div>
+<div class="res" data-r="disk"><div class="lr"><span><b>STORAGE</b> <i class="rd" id="rd-disk">of 1 TB</i></span><span class="rv" id="rv-disk">--</span></div><div class="rbar" id="rb-disk"><i></i></div><svg class="spark" viewBox="0 0 40 20" preserveAspectRatio="none"><polyline id="rp-disk" points=""/></svg></div>
+<div class="res" data-r="net"><div class="lr"><span><b>NETWORK</b> <i class="rd" id="rd-net">down / up</i></span><span class="rv" id="rv-net">--</span></div><div class="rbar" id="rb-net"><i></i></div><svg class="spark" viewBox="0 0 40 20" preserveAspectRatio="none"><polyline id="rp-net" points=""/></svg></div>
+<div class="res" data-r="gpu"><div class="lr"><span><b>GPU</b> <i class="rd" id="rd-gpu"></i></span><span class="rv" id="rv-gpu">--</span></div><div class="rbar" id="rb-gpu"><i></i></div><svg class="spark" viewBox="0 0 40 20" preserveAspectRatio="none"><polyline id="rp-gpu" points=""/></svg></div>
+</div></section>
+</div>
+
+<div class="col mid">
+<!-- SAMPLE DATA · Greeting line: overnight summary text. The pending count is updated by js/app.js. -->
+<div class="hero"><h1>Good <span id="tod">morning</span>, <span>sir.</span></h1><p>Jarvis ran 3 jobs overnight. Two new job alerts, <b><span id="np">3</span> need your OK.</b></p></div>
+<div class="stage">
+<div class="links">
+<svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%"><g stroke="var(--dim)" stroke-width=".15" fill="none"><path d="M0 4 H14 L24 14"/><path d="M100 4 H86 L76 14"/><path d="M0 62 H6 L16 52"/><path d="M100 62 H94 L84 52"/></g><g fill="var(--a)"><rect x="23.5" y="13.5" width="1" height="1"/><rect x="75.5" y="13.5" width="1" height="1"/><rect x="15.5" y="51.5" width="1" height="1"/><rect x="83.5" y="51.5" width="1" height="1"/></g></svg>
+<span style="left:0;top:calc(4% - 18px)">LIMITS</span><span style="right:0;top:calc(4% - 18px)">CONTROL</span><span style="left:0;top:calc(62% + 4px)">SCHEDULE</span><span style="right:0;top:calc(62% + 4px)">ROSTER</span>
+</div>
+<div class="reactor">
+<canvas id="corecv" aria-label="Jarvis core animation"></canvas>
+<svg class="rs" viewBox="0 0 400 400">
+<defs><path id="txt" d="M200,200 m-184,0 a184,184 0 1,1 368,0 a184,184 0 1,1 -368,0"/></defs>
+<g class="r1"><text font-family="ui-monospace,Menlo,monospace" font-size="10" letter-spacing="4" fill="var(--muted)"><textPath href="#txt">JARVIS CORE // SCOUT // BRIEF // NEWS // LAB // TUTOR // COMMS // ALL SYSTEMS NOMINAL // </textPath></text></g>
+<g class="r2"><circle cx="200" cy="200" r="168" fill="none" stroke="var(--dim)" stroke-width="10" stroke-dasharray="1.5 6"/></g>
+<g class="r3"><circle cx="200" cy="200" r="142" fill="none" stroke="var(--dim)" stroke-width="26" stroke-dasharray="78 16"/><circle cx="200" cy="200" r="142" fill="none" stroke="var(--a2)" stroke-width="26" stroke-dasharray="62 830" style="filter:drop-shadow(0 0 8px var(--a))"/><circle cx="200" cy="200" r="142" fill="none" stroke="var(--a2)" stroke-width="26" stroke-dasharray="0 440 62 400" style="filter:drop-shadow(0 0 8px var(--a))"/></g>
+<circle cx="200" cy="200" r="118" fill="none" stroke="var(--a)" stroke-width="1.5" opacity=".6"/>
+<g class="r4"><circle cx="200" cy="200" r="104" fill="none" stroke="var(--a)" stroke-width="6" stroke-dasharray="22 12" style="filter:drop-shadow(0 0 6px var(--a))"/></g>
+</svg>
+<div class="core"><small>MODULE LOAD</small><b id="ld">5/6</b><em id="lde">WORKING · 3 NEED YOU</em></div>
+</div>
+</div>
+
+<!-- SAMPLE DATA · Approvals: each <div class="ap"> is one item. <b> = module name (must match an id="rs-NAME" in the roster), <i> = risk (class "h" = high). Approve/Deny are wired in js/app.js (resolve()). -->
+<section class="card"><div class="hd">WAITING ON YOU<span class="tg w" id="pend">3 PENDING</span></div><div class="bd" id="apl">
+<div class="ap"><b>SCOUT</b><div><div class="t">Save 2 new SOC roles to shortlist</div><div class="s"><i>LOW</i>SAVE · waited 9m</div></div><button class="dn">DENY</button><button class="ok">APPROVE</button></div>
+<div class="ap"><b>COMMS</b><div><div class="t">Post weekly update to Discord</div><div class="s"><i>MEDIUM</i>SEND · waited 14m</div></div><button class="dn">DENY</button><button class="ok">APPROVE</button></div>
+<div class="ap"><b>LAB</b><div><div class="t">Clean up old backups (frees 12 GB)</div><div class="s"><i class="h">HIGH</i>DELETE · waited 22m</div></div><button class="dn">DENY</button><button class="ok">APPROVE</button></div>
+<div class="lr" style="padding-top:4px"><span id="qmore">Queue clear after these</span><span style="color:var(--a);letter-spacing:.16em">OPEN QUEUE</span></div>
+</div></section>
+
+<!-- Comms: chat, mic and command buttons. Messages go to the bot if js/config.js has apiUrl set; otherwise you get demo replies. -->
+<section class="card"><div class="hd">// COMMS LINK<span class="tg">TEXT + VOICE</span></div>
+<div class="voice"><div><div class="vs" id="vs">STANDBY</div><div class="wave" id="wave"></div></div>
+<div class="states" id="states"><div data-s="TYPING">TYPING</div><div data-s="LISTENING">LISTENING</div><div data-s="THINKING">THINKING</div><div data-s="PLANNING">PLANNING</div><div data-s="EXECUTING">EXECUTING</div></div></div>
+<div id="chatlog">
+<div class="msg me">Jarvis, what's on my plate today?<div class="meta">YOU · TELEGRAM · 8:31 AM</div></div>
+<div class="msg bot">Two job alerts to review, your Week 2 AppSec lab report, and French practice at 6 PM.<div class="meta">JARVIS · 8:31 AM</div></div>
+</div>
+<form class="input" id="cform" onsubmit="return false">
+<input class="field" id="cin" type="text" autocomplete="off" placeholder="Type a command or tap the mic">
+<button type="button" id="mic" class="mic" aria-label="Voice input"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg></button>
+<button type="submit" class="btn">SEND</button>
+</form>
+<div id="vstat" class="meta" style="padding:4px 20px 0;min-height:16px"></div>
+<div class="chips"><button class="chip" data-cmd="/brief">/brief</button><button class="chip" data-cmd="/jobs">/jobs</button><button class="chip" data-cmd="/news">/news</button><button class="chip" data-cmd="/lab status">/lab status</button><button class="chip" id="scan">/system scan</button><button class="chip" data-cmd="Check my tasks">check my tasks</button></div>
+</section>
+</div>
+
+<div class="col">
+<!-- SAMPLE DATA · Controls: emergency stop, take control and the three switches. Behaviour is in js/app.js. -->
+<section class="card" style="border-color:rgba(255,90,74,.5)"><div class="hd" style="color:var(--hot)">CONTROL<span class="tg" style="border-color:var(--hot);color:var(--hot)" id="sysst">ONLINE</span></div><div class="bd">
+<button class="em" id="estop">⏻ EMERGENCY STOP</button>
+<button class="tc" id="tctl">⛨ TAKE CONTROL</button>
+<div class="sws">
+<span class="sw" id="sw-auto">AUTO-APPROVE<i></i></span>
+<span class="sw on" id="sw-speak">SPEAK REPLIES<i></i></span>
+<span class="sw" id="sw-hands">HANDS-FREE<i></i></span>
+<span class="sw" id="sw-holo">HOLOGRAPHIC<i></i></span>
+<span class="sw" id="sw-boot">BOOT SCREEN<i></i></span>
+</div>
+<div class="vsel"><label for="vpick">VOICE</label><select id="vpick"><option value="">Browser default</option></select><button type="button" id="vtest">TEST</button></div>
+<div class="vsel"><label for="tzpick">ZONE</label><select id="tzpick"></select></div>
+<div class="meta" id="vnote" style="margin-top:6px">British male voice preferred for a Jarvis feel.</div>
+<div style="display:none">
+</div>
+</div></section>
+
+<!-- SAMPLE DATA · Module roster: one <div class="ros"> per module. Give a status span id="rs-NAME" if approvals should update it. -->
+<section class="card"><div class="hd">MODULE ROSTER<span class="tg">5 / 6 WORKING</span></div><div class="bd">
+<div class="ros"><b>JARVIS</b><span>Orchestrator</span><span class="s">WORKING</span><span class="x">1m</span></div>
+<div class="ros"><b>BRIEF</b><span>Morning brief</span><span class="s">WORKING</span><span class="x">2h</span></div>
+<div class="ros"><b>SCOUT</b><span>Job alerts</span><span class="s n" id="rs-SCOUT">NEEDS YOU</span><span class="x">9m</span></div>
+<div class="ros"><b>COMMS</b><span>Discord, Telegram</span><span class="s n" id="rs-COMMS">NEEDS YOU</span><span class="x">14m</span></div>
+<div class="ros"><b>LAB</b><span>Home lab</span><span class="s n" id="rs-LAB">NEEDS YOU</span><span class="x">22m</span></div>
+<div class="ros"><b>NEWS</b><span>World news</span><span class="s">WORKING</span><span class="x">3m</span></div>
+<div class="ros"><b>TUTOR</b><span>French drills</span><span class="s p">PAUSED</span><span class="x">1d</span></div>
+</div></section>
+
+<!-- SAMPLE DATA · Activity log: sample rows. New rows are added by act() in js/app.js. -->
+<section class="card"><div class="hd">ACTIVITY<span class="tg"><span class="gd" style="background:var(--hot);box-shadow:0 0 8px var(--hot);margin-right:6px"></span>LIVE</span></div><div class="bd act" id="act">
+<div class="ai"><span class="t">8:41:12 AM</span><b>NEWS</b><span>Pulled 10 world headlines.</span></div>
+<div class="ai w"><span class="t">8:38:05 AM</span><b>LAB</b><span>Disk at 87%. Waiting on you.</span></div>
+<div class="ai"><span class="t">8:33:40 AM</span><b>SCOUT</b><span>Found 2 SOC roles in Vancouver.</span></div>
+<div class="ai"><span class="t">8:31:02 AM</span><b>BRIEF</b><span>Morning brief delivered.</span></div>
+<div class="ai"><span class="t">7:00:00 AM</span><b>JARVIS</b><span>Daily jobs started.</span></div>
+</div></section>
+
+<!-- SAMPLE DATA · World news: headlines as of Dec 20 2026 (source nationsmap.com). The list is written twice so the scroll loops; keep both copies the same. -->
+<section class="card"><div class="hd">GLOBAL NEWS<span class="tg">LOCAL SOURCES</span></div><div class="bd">
+<!-- Map: every country is a dot group built from js/data.js (WORLD). Hover any country for its headlines.
+     Headlines come from data/news.json (written by the news worker) or the built-in snapshot (NEWS_SNAPSHOT). -->
+<div class="wmap"><svg id="wsvg" viewBox="0 -1 144 57" preserveAspectRatio="xMidYMid meet"></svg>
+<div class="wtip"><b id="wtc">WORLD</b><span id="wts"></span></div><div class="wlist" id="wlist">Hover any country to see its local headlines.</div></div>
+<div class="feed"><div class="scroll" id="nscroll"></div></div>
+<div class="meta" id="nmeta" style="margin-top:8px"></div>
+</div></section>
+
+</div>
+</main>
+
+<footer style="max-width:1600px;margin:0 auto;padding:4px 22px 26px;display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;font:11px ui-monospace,Menlo,monospace;letter-spacing:.16em;color:#7d97a0">
+<span>OVERVIEW · UPTIME 3 D</span><span>MOCKUP · SAMPLE VALUES UNTIL LINKED TO THE BOT</span><span>LOCAL NODE · PROXMOX</span>
+</footer>
+
+<script src="js/config.js"></script>
+<script src="js/data.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
