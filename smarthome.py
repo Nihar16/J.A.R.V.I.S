@@ -78,7 +78,27 @@ class DemoHome:
             e("sensor.outdoor_temperature", "12.4", "Outdoor Temperature", unit_of_measurement="°C"),
             e("binary_sensor.front_door_motion", "off", "Front Door Motion"),
             e("scene.movie_night", "scening", "Movie Night"),
+            # where people are (from the Home Assistant phone app) and the places it knows
+            e("person.me", "Work", "Me"),
+            e("zone.home", "0", "Home"),
+            e("zone.work", "0", "Work"),
+            e("zone.gym", "0", "Gym"),
         ]}
+
+    def move(self, place):
+        """Demo only: pretend your phone moved (try `/pretend home` in the chat)."""
+        p = place.lower().strip()
+        if p in ("away", "out", "not home", "not_home"):
+            state = "not_home"
+        elif p == "home":
+            state = "home"
+        else:
+            zone = self.entities.get("zone." + p.replace(" ", "_"))
+            if not zone:
+                raise ValueError("no such place in the demo house: try home, work, gym or away")
+            state = zone["attributes"]["friendly_name"]
+        self.entities["person.me"]["state"] = state
+        return state
 
     def states(self):
         return copy.deepcopy(list(self.entities.values()))
@@ -87,6 +107,9 @@ class DemoHome:
         return copy.deepcopy(self.entities.get(entity_id))
 
     def call(self, domain, service, data):
+        if domain == "notify":  # e.g. a reminder sent to the phone app
+            print(f"   📱 [demo] phone notification ({service}): {data.get('message')}")
+            return
         ids = data["entity_id"]
         for entity_id in ids if isinstance(ids, list) else [ids]:
             ent = self.entities.get(entity_id)

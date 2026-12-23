@@ -18,6 +18,7 @@ import xml.etree.ElementTree as ET
 import requests
 
 import googleapps
+import reminders
 import smarthome
 import tools
 from tools import DATA_DIR, tool
@@ -98,7 +99,8 @@ def news_section():
     return ("Top headlines:\n" + "\n".join(f"- {t}" for t in titles)) if titles else None
 
 
-SECTIONS = [("weather", weather_section), ("calendar", calendar_section), ("email", email_section),
+SECTIONS = [("weather", weather_section), ("calendar", calendar_section),
+            ("reminders", reminders.today_section), ("email", email_section),
             ("home", home_section), ("news", news_section)]
 
 
