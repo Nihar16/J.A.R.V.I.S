@@ -168,6 +168,7 @@ Then run `python jarvis.py` and try:
 - *"Unlock the front door"* (asks you to confirm first)
 - *"Tell everyone dinner's ready"* (see the intercom below)
 - *"Play some jazz in the kitchen"* (see music below)
+- *"Follow me with the music"* (see follow me below)
 
 **Connect your real home:**
 1. Install Home Assistant on a Raspberry Pi, an old PC or in Docker ([guide](https://www.home-assistant.io/installation/)), then add your devices in its app.
@@ -195,6 +196,19 @@ The startup screen shows which mode is active.
 - *"What's playing?"*
 
 To set it up, install Music Assistant ([guide](https://music-assistant.io/installation/)), add your music services and speakers in it, then add the **Music Assistant** integration in Home Assistant under **Settings > Devices & services**. Music Assistant adds its own copy of each speaker to Home Assistant, and Jarvis plays music on those copies by itself. So you don't have to name a room every time, set `JARVIS_MUSIC_SPEAKER` to your usual one, e.g. `kitchen`. Pause, skip and volume act on whatever is playing, unless you name a speaker. In the demo house, music is printed instead.
+
+**Follow me:** with motion or presence sensors, Jarvis knows which room you're in:
+
+- *"Follow me with the music."* Music then moves to each room you walk into, and keeps playing from where it was. *"Stop following me"* turns it off.
+- *"Announce it here"* / *"Play some jazz where I am"* use the speaker in the room you're in.
+- *"Which room am I in?"*
+
+Put each motion or presence sensor and each speaker in its room under **Settings > Areas, labels & zones** in Home Assistant. A sensor or speaker without a room is matched by the first word of its name instead ("Kitchen Motion" goes with "Kitchen Speaker"). Moving music needs Music Assistant (above).
+
+- **Walking past doesn't count:** music moves only after you've been in a room for about 20 seconds, and rooms without a speaker, like a hallway, leave it where it is.
+- **It won't take over someone else's music:** motion sensors can't tell people apart, so music only moves when exactly one speaker is playing. It works best when you're the one moving around.
+- **Always on:** set `JARVIS_FOLLOW_ME=1` to start with it on.
+- **Try it in the demo house:** play some music, say *"follow me"*, then type `/pretend room bedroom` (or `kitchen`, `hallway`).
 
 **Safety:** unlocking doors and opening garage doors or gates always asks for your **y** first, whichever brain is running. To change what counts as risky, edit `_is_risky()` in `smarthome.py`. Treat the token like a password: anyone who has it can control your home.
 
@@ -467,6 +481,7 @@ Then it goes like this:
 | `JARVIS_ANNOUNCE_SPEAKERS` | *(every speaker but TVs)* | Speakers "everyone" means for announcements, e.g. `kitchen, bedroom` |
 | `JARVIS_TTS_ENGINE` | *(the first one)* | Home Assistant text-to-speech engine for announcements, e.g. `tts.piper` |
 | `JARVIS_MUSIC_SPEAKER` | *(ask)* | Where music plays when you don't say, e.g. `kitchen` |
+| `JARVIS_FOLLOW_ME` | *(off)* | `1` to start with music following you from room to room |
 | `JARVIS_PHONE_NOTIFY` | *(off)* | Home Assistant notify service to also send place reminders to your phone, e.g. `mobile_app_pixel_8` |
 | `JARVIS_WEB_TOKEN` | *(none)* | Web dashboard: token every chat message must carry |
 | `JARVIS_WEB_HOST` | `127.0.0.1` | Web dashboard: address to listen on (`0.0.0.0` = your whole network) |
@@ -498,6 +513,7 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `responder.py`: shows the streaming reply and speaks it one sentence at a time.
 - `smarthome.py`: Home Assistant control, intercom announcements and the demo house.
 - `music.py`: music on the house's speakers through Music Assistant.
+- `rooms.py`: follow me: which room you're in, from motion sensors, and moving the music with you.
 - `briefing.py`: the morning briefing and its daily schedule.
 - `googleapps.py`: Google Calendar and Gmail, and the demo calendar and inbox.
 - `voice.py`: wake word and speech-to-text, on one microphone stream.
@@ -512,7 +528,7 @@ If a safety filter declines a Claude request, the app automatically retries it o
 
 ## Ideas for what to build next
 
-1. **Follow me:** music and announcements move to whichever room you're in, using motion or presence sensors
+1. **Room-aware replies:** with a voice satellite in each room (ESPHome or Wyoming), answer from the speaker in the room you spoke in
 2. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
 3. **Know who's talking:** recognize each family member's voice, so only you can approve risky actions
 

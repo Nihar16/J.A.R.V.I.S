@@ -70,7 +70,8 @@ if smarthome.home is not None:
           {"what": {"type": "string",
                     "description": "What to play, e.g. 'Bohemian Rhapsody', 'Abbey Road', 'jazz', 'Discover Weekly'."},
            "speakers": {"type": "string",
-                        "description": "Where: a room or speaker name, several ('kitchen and bedroom') or 'everywhere'. "
+                        "description": "Where: a room or speaker name, several ('kitchen and bedroom'), 'here' "
+                                       "(the room the user is in) or 'everywhere'. "
                                        "Leave out for the usual speaker."},
            "media_type": {"type": "string", "enum": MEDIA_TYPES,
                           "description": "Only if clear: track, album, artist, playlist or radio."},

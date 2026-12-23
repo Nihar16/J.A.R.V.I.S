@@ -13,6 +13,8 @@ If HA_URL isn't set, these tools are not loaded at all.
 """
 
 import copy
+import datetime as dt
+import json
 import os
 
 import requests
@@ -49,6 +51,14 @@ class HomeAssistant:
         self._check(r)
         return r.json()
 
+    def areas(self, entity_ids):
+        """Which area (room) each entity is in, as set in Home Assistant: {entity_id: 'Kitchen' or None}."""
+        template = ("{% for e in " + json.dumps(list(entity_ids)) + " %}{{ e }}|{{ area_name(e) }}\n{% endfor %}")
+        r = requests.post(f"{self.url}/api/template", headers=self.headers, json={"template": template}, timeout=10)
+        self._check(r)
+        found = dict(line.split("|", 1) for line in r.text.splitlines() if "|" in line)
+        return {e: (None if found.get(e, "None") in ("None", "") else found[e]) for e in entity_ids}
+
     def services(self):
         """The integrations' action domains, e.g. {'light', 'tts', 'music_assistant'}."""
         r = requests.get(f"{self.url}/api/services", headers=self.headers, timeout=10)
@@ -67,8 +77,11 @@ class DemoHome:
     """A pretend house with the same interface, so you can try everything without hardware."""
 
     def __init__(self):
+        hour_ago = (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=1)).isoformat()
+
         def e(entity_id, state, name, **attrs):
-            return {"entity_id": entity_id, "state": state, "attributes": {"friendly_name": name, **attrs}}
+            return {"entity_id": entity_id, "state": state, "attributes": {"friendly_name": name, **attrs},
+                    "last_changed": hour_ago}
 
         self.entities = {x["entity_id"]: x for x in [
             e("light.living_room", "on", "Living Room Light", brightness=200, color_name="warm white"),
@@ -86,7 +99,10 @@ class DemoHome:
             e("media_player.office_speaker", "unavailable", "Office Speaker", device_class="speaker"),
             e("tts.piper", "unknown", "Piper"),  # a text-to-speech engine, used for announcements
             e("sensor.outdoor_temperature", "12.4", "Outdoor Temperature", unit_of_measurement="°C"),
-            e("binary_sensor.front_door_motion", "off", "Front Door Motion"),
+            e("binary_sensor.front_door_motion", "off", "Front Door Motion", device_class="motion"),
+            e("binary_sensor.kitchen_motion", "off", "Kitchen Motion", device_class="motion"),
+            e("binary_sensor.bedroom_presence", "off", "Bedroom Presence", device_class="occupancy"),
+            e("binary_sensor.hallway_motion", "off", "Hallway Motion", device_class="motion"),
             e("scene.movie_night", "scening", "Movie Night"),
             # where people are (from the Home Assistant phone app) and the places it knows
             e("person.me", "Work", "Me"),
@@ -119,6 +135,26 @@ class DemoHome:
     def services(self):
         return {x.split(".")[0] for x in self.entities} | {"notify", "music_assistant"}
 
+    AREAS = {"kitchen": "Kitchen", "bedroom": "Bedroom", "hallway": "Hallway", "living_room": "Living Room",
+             "front_door": "Outside", "tv": "Living Room", "office": "Office"}
+
+    def areas(self, entity_ids):
+        """Rooms come from the entity ids here; a real home uses its Home Assistant areas."""
+        return {i: next((room for key, room in self.AREAS.items() if key in i), None) for i in entity_ids}
+
+    def walk_into(self, room):
+        """Demo only: pretend a room's motion sensor saw you (try `/pretend room kitchen`)."""
+        sensors = [i for i in self.entities if i.startswith("binary_sensor.") and room.lower().replace(" ", "_") in i]
+        if not sensors:
+            raise ValueError("no motion sensor in that room: try kitchen, bedroom or hallway")
+        now = dt.datetime.now(dt.timezone.utc).isoformat()
+        for i, ent in self.entities.items():
+            if ent["attributes"].get("device_class") in ("motion", "occupancy") and ent["state"] == "on":
+                ent.update(state="off", last_changed=now)  # you've left the other rooms
+        for i in sensors:
+            self.entities[i].update(state="on", last_changed=now)
+        return self.areas(sensors)[sensors[0]]
+
     def call(self, domain, service, data):
         if domain == "tts":  # an announcement
             names = [_name(self.entities[i]) for i in data["media_player_entity_id"]]
@@ -128,6 +164,15 @@ class DemoHome:
             print(f"   📱 [demo] phone notification ({service}): {data.get('message')}")
             return
         ids = data["entity_id"]
+        if domain == "music_assistant" and service == "transfer_queue":
+            source, target = self.entities[data["source_player"]], self.entities[data["entity_id"]]
+            target["state"] = "playing"
+            for key in ("media_title", "media_artist", "volume_level"):
+                if key in source["attributes"]:
+                    target["attributes"][key] = source["attributes"][key]
+            source["state"] = "idle"
+            print(f"   🎵 [demo] music moved from {_name(source)} to {_name(target)}")
+            return
         if domain == "music_assistant" and service == "play_media":
             for entity_id in ids if isinstance(ids, list) else [ids]:
                 self.entities[entity_id]["state"] = "playing"
@@ -331,12 +376,18 @@ if home is not None:
 # ---------------------------------------------------------------- intercom announcements
 
 EVERYWHERE = ("everywhere", "all", "everyone", "the whole house", "whole house", "all speakers", "every room", "")
+HERE = ("here", "where i am", "near me", "this room", "my room", "the room i'm in", "the room i am in")
+here = None  # set by rooms.py: returns the speakers in the room you're in
 
 
 def _speakers(where, prefer=None):
     """'everywhere' -> every speaker that's on the network (JARVIS_ANNOUNCE_SPEAKERS if set; TVs are left out).
     Otherwise a list of names: 'kitchen', 'kitchen and bedroom', 'media_player.den'."""
     players = [e for e in home.states() if e["entity_id"].startswith("media_player.")]
+    if where.lower().strip() in HERE:
+        if here is None:
+            raise ValueError("Jarvis doesn't know which room the user is in. Name a room instead")
+        return here()
     if where.lower().strip() in EVERYWHERE:
         chosen = os.getenv("JARVIS_ANNOUNCE_SPEAKERS", "").strip()
         if chosen:
@@ -381,7 +432,8 @@ if home is not None:
           "should be heard.",
           {"message": {"type": "string", "description": "What to say, e.g. 'Dinner is ready!'"},
            "speakers": {"type": "string",
-                        "description": "Where: 'everywhere' (default), or room or speaker names, e.g. 'kitchen and bedroom'."}},
+                        "description": "Where: 'everywhere' (default), 'here' (the room the user is in), "
+                                       "or room or speaker names, e.g. 'kitchen and bedroom'."}},
           optional=("speakers",))
     def announce(message, speakers="everywhere"):
         targets = _speakers(speakers)

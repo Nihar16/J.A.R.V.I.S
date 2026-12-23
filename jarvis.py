@@ -19,6 +19,7 @@ import brains
 import briefing
 import googleapps
 import reminders
+import rooms
 import smarthome
 import tools
 from responder import Responder
@@ -29,7 +30,8 @@ HELP = """Commands:
   /memory   show what Jarvis remembers about you
   /briefing hear today's briefing
   /voice    turn spoken replies on/off (voice mode only)
-  /pretend  demo house only: pretend your phone is somewhere, e.g. /pretend home
+  /pretend  demo house only: pretend your phone is somewhere (/pretend home),
+            or that you walked into a room (/pretend room kitchen)
   /quit     exit"""
 
 GOODBYES = {"goodbye", "goodbye jarvis", "bye jarvis", "shut down", "stop listening", "quit", "exit"}
@@ -159,6 +161,8 @@ def main():
 
     print(f"J.A.R.V.I.S. online - brain: {brain.name} ({brain.model})")
     print(smarthome.status_line())
+    if rooms.status_line():
+        print(rooms.status_line())
     print(googleapps.status_line())
     print(reminders.start_scheduler())
     if args.wake:
@@ -223,7 +227,16 @@ def main():
             if not isinstance(smarthome.home, smarthome.DemoHome):
                 print("/pretend only works with the demo house (HA_URL=demo).")
             elif not place:
-                print("Usage: /pretend home  (or work, gym, away)")
+                print("Usage: /pretend home  (or work, gym, away), or /pretend room kitchen  (or bedroom, hallway)")
+            elif place.lower().startswith("room "):
+                try:
+                    print(f"(motion in the {smarthome.home.walk_into(place[5:].strip())})")
+                    for _ in range(rooms.SETTLE):  # don't wait for the background checks
+                        moved = rooms.check() if rooms.following else None
+                    if moved:
+                        print(f"   🚶 {moved}")
+                except ValueError as e:
+                    print(e)
             else:
                 try:
                     print(f"(your phone is now at: {smarthome.home.move(place)})")
