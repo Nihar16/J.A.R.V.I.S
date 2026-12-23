@@ -163,7 +163,7 @@ def plain_text(facts):
 
 @tool("Get the user's daily briefing facts: weather, today's remaining calendar events, unread email, "
       "home status and top headlines. Use when the user says good morning or asks for a briefing or "
-      "'what's my day like'. Summarize the result in a few warm spoken sentences.")
+      "'what's my day like'. Summarize the result in a few warm spoken sentences.", outside_text=True)
 def morning_briefing():
     return googleapps.UNTRUSTED + gather()
 

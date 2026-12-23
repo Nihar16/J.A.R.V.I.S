@@ -121,7 +121,8 @@ if smarthome.home is not None:
                 "set_volume": f"Set the volume to {data.get('volume_level', 0) * 100:.0f}%"}[action]
         return f"{done} on {where}."
 
-    @tool("Say what music is playing on the speakers in the house.")
+    @tool("Say what music is playing on the speakers in the house.",
+          outside_text=True)  # song and station names come from whoever published them
     def now_playing():
         active = _active()
         if not active:

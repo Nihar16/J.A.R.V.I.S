@@ -297,7 +297,7 @@ if google is not None:
           {"days": {"type": "integer", "description": "How many days ahead to look, starting today. Default 1 (today only)."},
            "start_date": {"type": "string", "description": "Optional first day to look at, YYYY-MM-DD. Default today."},
            "search": {"type": "string", "description": "Optional word to search for, e.g. 'dentist'."}},
-          optional=("days", "start_date", "search"))
+          optional=("days", "start_date", "search"), outside_text=True)
     def list_events(days=1, start_date=None, search=None):
         day = dt.date.fromisoformat(start_date) if start_date else dt.date.today()
         start = dt.datetime.combine(day, dt.time.min, local_tz())
@@ -338,7 +338,7 @@ if google is not None:
           {"search": {"type": "string",
                       "description": "Optional Gmail search, e.g. 'from:sam', 'subject:invoice', 'is:unread'. Default: unread inbox mail."},
            "count": {"type": "integer", "description": "How many emails to show, 1-10. Default 5."}},
-          optional=("search", "count"))
+          optional=("search", "count"), outside_text=True)
     def check_email(search="is:unread in:inbox", count=5):
         found = google.search_email(search or "is:unread in:inbox", max(1, min(10, int(count or 5))))
         if not found:
@@ -347,7 +347,8 @@ if google is not None:
         return UNTRUSTED + "\n".join(lines)
 
     @tool("Read the full text of one email. Get the id from check_email first.",
-          {"email_id": {"type": "string", "description": "The email id shown by check_email."}})
+          {"email_id": {"type": "string", "description": "The email id shown by check_email."}},
+          outside_text=True)
     def read_email(email_id):
         m = google.get_email(email_id)
         return (UNTRUSTED + f"From: {m['from']}\nDate: {m['date']}\nSubject: {m['subject']}\n\n"

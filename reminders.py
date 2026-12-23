@@ -166,7 +166,8 @@ def list_reminders():
 
 
 @tool("Cancel reminders. `which` is a reminder number (from list_reminders), a few words from its text, or 'all'.",
-      {"which": {"type": "string", "description": "e.g. '3', 'call Mom' or 'all'."}})
+      {"which": {"type": "string", "description": "e.g. '3', 'call Mom' or 'all'."}},
+      guard=tools.ask_if_outside_text(lambda which: f"Jarvis wants to cancel reminders: {which}"))
 def cancel_reminder(which):
     which = which.strip().lstrip("#").lower()
     with _lock:

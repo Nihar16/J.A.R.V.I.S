@@ -108,14 +108,20 @@ class ClaudeBrain:
         # "low" keeps replies fast, which matters for a voice assistant. Try "medium" for harder tasks.
         self.effort = effort or os.getenv("JARVIS_EFFORT", "low")
         self.messages = []
+        self.conversation = tools.Conversation()  # what the user said, and any outside text read
 
     def reset(self):
         self.messages = []
+        self.conversation = tools.Conversation()
 
     def chat(self, text, on_text=None, on_tool=None):
         """Answer the user, running tools as needed.
         on_text(chunk) gets reply text the moment it streams in; on_tool(name, args) announces each tool call.
         Returns the full reply text."""
+        with tools.talking(self.conversation, text):
+            return self._chat(text, on_text, on_tool)
+
+    def _chat(self, text, on_text, on_tool):
         on_tool = on_tool or default_on_tool
         start = len(self.messages)  # so a failed turn can be undone cleanly
         self.messages.append({"role": "user", "content": text})
@@ -222,12 +228,18 @@ class OllamaBrain:
         if not self.host.startswith("http"):
             self.host = "http://" + self.host
         self.messages = []
+        self.conversation = tools.Conversation()
 
     def reset(self):
         self.messages = []
+        self.conversation = tools.Conversation()
 
     def chat(self, text, on_text=None, on_tool=None):
         """Same interface as ClaudeBrain.chat: streams text to on_text, announces tools via on_tool."""
+        with tools.talking(self.conversation, text):
+            return self._chat(text, on_text, on_tool)
+
+    def _chat(self, text, on_text, on_tool):
         on_tool = on_tool or default_on_tool
         start = len(self.messages)  # so a failed turn can be undone cleanly
         self.messages.append({"role": "user", "content": text})
