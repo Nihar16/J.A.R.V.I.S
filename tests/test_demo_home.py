@@ -51,6 +51,8 @@ def test_scene_sets_up_movie_night():
     ("garage door", "open", "cover.garage_door", "closed"),
     ("garage door", "toggle", "cover.garage_door", "closed"),
     ("lock.front_door", "unlock", "lock.front_door", "locked"),
+    ("front door", "off", "lock.front_door", "locked"),     # "off" on a lock unlocks it
+    ("garage door", "on", "cover.garage_door", "closed"),   # "on" on a garage door opens it
 ])
 def test_door_and_garage_declined(typed, device, action, entity_id, before):
     keyboard = typed("n")
@@ -72,20 +74,47 @@ def test_unlock_refused_when_nobody_can_approve(monkeypatch):
     assert state("lock.front_door") == "locked"
 
 
-@pytest.mark.xfail(strict=True, reason="Known bug, found by these tests: 'off' on a lock maps to unlock, but _is_risky "
-                   "only checks action == 'unlock', so 'turn off the front door lock' unlocks it with no "
-                   "approval. Remove this mark once fixed.")
-def test_lock_off_also_needs_approval():
-    text, _ = tools.run_tool("control_device", {"device": "front door", "action": "off"})
-    assert state("lock.front_door") == "locked", text
+@pytest.mark.parametrize("device, action, entity_id, question, done, after", [
+    ("front door", "off", "lock.front_door", "unlock Front Door Lock", "Done: unlocked Front Door Lock.", "unlocked"),
+    ("garage door", "on", "cover.garage_door", "open Garage Door", "Done: opened Garage Door.", "open"),
+])
+def test_on_and_off_ask_in_plain_words(typed, device, action, entity_id, question, done, after):
+    """Saying "off" or "on" asks first, and the question and the answer say what really happens."""
+    keyboard = typed("y")
+    assert call("control_device", device=device, action=action) == done
+    assert question in keyboard.questions[0]
+    assert state(entity_id) == after
 
 
-@pytest.mark.xfail(strict=True, reason="Known bug, found by these tests: 'on' on a garage door maps to open_cover, but "
-                   "_is_risky only checks 'open' and 'toggle', so the garage opens with no approval. "
-                   "Remove this mark once fixed.")
-def test_garage_on_also_needs_approval():
-    text, _ = tools.run_tool("control_device", {"device": "garage door", "action": "on"})
-    assert state("cover.garage_door") == "closed", text
+@pytest.mark.parametrize("device, action", [("front door", "off"), ("garage door", "on")])
+def test_on_and_off_refused_when_nobody_can_approve(monkeypatch, device, action):
+    monkeypatch.setattr(tools, "keyboard", False)
+    text, _ = tools.run_tool("control_device", {"device": device, "action": action})
+    assert text.startswith("Not done")
+    assert state("lock.front_door") == "locked" and state("cover.garage_door") == "closed"
+
+
+@pytest.mark.parametrize("device, action, entity_id, after", [
+    ("front door", "on", "lock.front_door", "locked"),       # "on" on a lock locks it: safe
+    ("front door", "lock", "lock.front_door", "locked"),
+    ("garage door", "off", "cover.garage_door", "closed"),   # closing is safe
+    ("garage door", "close", "cover.garage_door", "closed"),
+])
+def test_locking_and_closing_need_no_approval(device, action, entity_id, after):
+    call("control_device", device=device, action=action)  # conftest fails the test if it asks
+    assert state(entity_id) == after
+
+
+def test_is_risky_goes_by_the_service_that_runs():
+    lock = {"entity_id": "lock.back_door", "attributes": {}}
+    gate = {"entity_id": "cover.driveway", "attributes": {"device_class": "gate"}}
+    blinds = {"entity_id": "cover.blinds", "attributes": {"device_class": "blind"}}
+    assert smarthome._is_risky(lock, "unlock") and smarthome._is_risky(lock, "open")
+    assert not smarthome._is_risky(lock, "lock")
+    assert smarthome._is_risky(gate, "open_cover") and smarthome._is_risky(gate, "toggle")
+    assert smarthome._is_risky(gate, "set_cover_position")
+    assert not smarthome._is_risky(gate, "close_cover")
+    assert not smarthome._is_risky(blinds, "open_cover")
 
 
 def test_sensors_cannot_be_controlled():
