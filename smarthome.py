@@ -273,12 +273,14 @@ def _resolve(device, domains=DOMAINS, prefer=None):
     raise ValueError(f"'{device}' could mean: " + ", ".join(m["entity_id"] for m in matches[:8]) + ". Be more specific.")
 
 
-def _is_risky(ent, action):
-    """Actions that affect home security need a human 'yes' first."""
+def _is_risky(ent, service):
+    """Actions that affect home security need a human 'yes' first.
+    Decided on the Home Assistant service that will run, not on the word used for it:
+    "off" on a lock unlocks it and "on" on a garage door opens it, so those must ask too."""
     entity_id = ent["entity_id"]
-    if entity_id.startswith("lock.") and action == "unlock":
-        return True
-    if entity_id.startswith("cover.") and action in ("open", "toggle"):
+    if entity_id.startswith("lock."):
+        return service in ("unlock", "open")  # lock.open unlatches the door on locks that can
+    if entity_id.startswith("cover.") and service in ("open_cover", "toggle", "set_cover_position"):
         return ent["attributes"].get("device_class") in ("garage", "gate", "door") or "garage" in entity_id
     return False
 
@@ -333,11 +335,13 @@ if home is not None:
             return f"{_name(ent)} is a sensor; it can only be read, not controlled."
         if not service:
             return f"Can't '{action}' a {domain} device."
-        if _is_risky(ent, action) and not confirm(f"Jarvis wants to {action} {_name(ent)}. Allow?"):
+        # say what really happens: "off" on a lock is an unlock, "on" on a cover opens it
+        does = {"unlock": "unlock", "lock": "lock", "open_cover": "open", "close_cover": "close"}.get(service, action)
+        if _is_risky(ent, service) and not confirm(f"Jarvis wants to {does} {_name(ent)}. Allow?"):
             return "The user declined, so nothing was changed."
         home.call(domain, service, {"entity_id": entity_id})
         verb = {"on": "turned on", "off": "turned off", "toggle": "toggled", "open": "opened", "close": "closed",
-                "lock": "locked", "unlock": "unlocked", "activate": "activated"}[action]
+                "lock": "locked", "unlock": "unlocked", "activate": "activated"}[does]
         return f"Done: {verb} {_name(ent)}."
 
     @tool("Set a light's brightness and/or color.",
