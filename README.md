@@ -558,6 +558,17 @@ The same Jarvis in a Discord direct message, or in a channel of your server when
 - **No open ports:** Jarvis only connects out to Discord, so there's nothing to open on your router. Discord's servers do see your messages.
 - **Chat commands:** `!reset` starts a new conversation, `!memory` shows what Jarvis remembers, and `!help` explains itself.
 
+## Run the tests
+
+The tests check the safety rules (risky actions ask first, and nothing happens when the answer is no or nobody can answer), the checks on the AI's tool inputs, and the demo house and inbox. They need no API keys, internet, microphone or speakers:
+
+```
+pip install pytest
+python -m pytest
+```
+
+They also run on Windows, macOS and Linux for every pull request (see `.github/workflows/tests.yml`).
+
 ## Settings (environment variables)
 
 | Variable | Default | What it does |
