@@ -80,7 +80,7 @@ def _voice_files(download_voice):
 def _load_piper():
     global _piper
     PiperVoice, _, download_voice = _import_piper()
-    import sounddevice  # noqa: F401  (fail now, not mid-sentence, if audio output is missing)
+    import audio  # noqa: F401  (fail now, not mid-sentence, if audio output is missing)
 
     model, config = _voice_files(download_voice)
     _piper = PiperVoice.load(model, config_path=config)
@@ -139,7 +139,8 @@ def speak(text):
 
 def _speak_piper(text):
     import numpy as np
-    import sounddevice as sd
+
+    import audio
 
     _, SynthesisConfig, _ = _import_piper()
     speed = float(os.getenv("JARVIS_VOICE_SPEED", "1.0")) or 1.0
@@ -147,10 +148,11 @@ def _speak_piper(text):
     rate = _piper.config.sample_rate
 
     # Piper yields one chunk per sentence; writing them to one stream plays them back to back
-    with sd.OutputStream(samplerate=rate, channels=1, dtype="int16") as out:
+    out, convert = audio.open_output(rate)  # JARVIS_SPEAKER picks the device
+    with out:
         for chunk in _piper.synthesize(text, syn_config=settings):
-            out.write(chunk.audio_int16_array.reshape(-1, 1))
-        out.write(np.zeros((int(rate * 0.15), 1), dtype=np.int16))  # don't clip the last word
+            out.write(convert(chunk.audio_int16_array).reshape(-1, 1))
+        out.write(convert(np.zeros(int(rate * 0.15), dtype=np.int16)).reshape(-1, 1))  # don't clip the last word
 
 
 def _speak_system(text):

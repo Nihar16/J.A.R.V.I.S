@@ -6,6 +6,7 @@ J.A.R.V.I.S. starter - run it with:
     python jarvis.py --voice          # push-to-talk: press Enter, then speak
     python jarvis.py --wake           # hands-free: just say "Hey Jarvis"
     python jarvis.py --briefing       # print (or with --voice, speak) today's briefing and exit
+    python jarvis.py --always-on      # hands-free with no keyboard, e.g. a Raspberry Pi (see pi/)
 """
 
 import argparse
@@ -41,10 +42,12 @@ def is_goodbye(text):
     return re.sub(r"[^a-z ]", "", text.lower()).strip() in GOODBYES
 
 
-def wake_loop(brain, voice, say):
-    """Hands-free mode: wait for "Hey Jarvis", answer, then allow a quick follow-up."""
+def wake_loop(brain, voice, say, always_on=False):
+    """Hands-free mode: wait for "Hey Jarvis", answer, then allow a quick follow-up.
+    always_on: "goodbye" just ends the conversation instead of quitting."""
     print('\n✨ Hands-free mode. Say "Hey Jarvis" followed by your request.')
-    print('   Say "goodbye" or press Ctrl+C to quit.\n')
+    if not always_on:
+        print('   Say "goodbye" or press Ctrl+C to quit.\n')
     while True:
         print('💤 Waiting for "Hey Jarvis"...')
         score = voice.wait_for_wake_word()
@@ -57,9 +60,18 @@ def wake_loop(brain, voice, say):
         while text:
             print(f"🗣️  You: {text}")
             if is_goodbye(text):
-                say("Goodbye.")
-                return
-            respond(brain, text, voice.speak)
+                if not always_on:
+                    say("Goodbye.")
+                    return
+                say("Goodbye for now.")
+                break
+            try:
+                respond(brain, text, voice.speak)
+            except Exception as e:  # always-on: one bad turn shouldn't take Jarvis down
+                if not always_on:
+                    raise
+                print(f"(error: {e})")
+                say("Sorry, something went wrong with that one.")
             # follow-up window: reply within a few seconds without saying the wake word again
             text = voice.listen(wait_seconds=float(os.getenv("JARVIS_FOLLOWUP_SECONDS", "4")),
                                 quiet=True)
@@ -68,12 +80,20 @@ def wake_loop(brain, voice, say):
 
 def main():
     parser = argparse.ArgumentParser(description="Your personal Jarvis")
-    parser.add_argument("--brain", choices=["auto", "claude", "ollama"], default="auto")
+    parser.add_argument("--brain", choices=["auto", "claude", "ollama"],
+                        default=os.getenv("JARVIS_BRAIN", "auto"))
     parser.add_argument("--voice", action="store_true", help="push-to-talk: press Enter, then speak")
     parser.add_argument("--wake", action="store_true", help='hands-free: say "Hey Jarvis" to talk')
     parser.add_argument("--briefing", action="store_true",
                         help="give today's briefing and exit (add --voice to hear it)")
+    parser.add_argument("--always-on", action="store_true",
+                        help="hands-free with no keyboard, for a Raspberry Pi or home server")
     args = parser.parse_args()
+    if args.brain not in ("auto", "claude", "ollama"):
+        parser.error(f"JARVIS_BRAIN must be auto, claude or ollama (got {args.brain!r})")
+    if args.always_on:
+        args.wake = True
+        tools.keyboard = False  # risky actions are refused instead of waiting for a "y"
 
     # Windows terminals sometimes can't print emoji
     if hasattr(sys.stdout, "reconfigure"):
@@ -103,10 +123,14 @@ def main():
             print(tts.prepare())  # loads (and the first time, downloads) the voice now, not mid-reply
         except ImportError as e:
             print(f"\nVoice needs extra packages (missing: {e.name}). See 'Talk to it' in the README.")
+            if args.always_on:
+                sys.exit(1)
             args.wake = False
             print("Continuing in text mode.\n")
         except Exception as e:  # no microphone, blocked permissions, failed download...
             print(f"\nCouldn't start voice: {e}")
+            if args.always_on:
+                sys.exit(1)  # the service restarts Jarvis in a few seconds (maybe the mic wasn't ready)
             args.wake = False
             print("Continuing in text mode.\n")
 
@@ -117,7 +141,7 @@ def main():
 
     # timers announce themselves out loud, and safety checks tell you to look at the keyboard
     tools.notify = lambda msg: say(msg)
-    if voice:
+    if voice and tools.keyboard:
         tools.announce = lambda question: voice.speak("I need your confirmation on the keyboard. " + question)
 
     print(f"J.A.R.V.I.S. online - brain: {brain.name} ({brain.model})")
@@ -128,9 +152,9 @@ def main():
     print(f"Daily briefing: {scheduled}" if scheduled else "Daily briefing: off (set JARVIS_BRIEFING_TIME=07:30 to turn it on)")
 
     if args.wake:
-        say("Good to see you. Say hey Jarvis whenever you need me.")
+        say("Jarvis is online." if args.always_on else "Good to see you. Say hey Jarvis whenever you need me.")
         try:
-            wake_loop(brain, voice, say)
+            wake_loop(brain, voice, say, always_on=args.always_on)
         except KeyboardInterrupt:
             print("\nGoodbye.")
         voice.close()

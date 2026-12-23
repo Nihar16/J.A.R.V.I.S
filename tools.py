@@ -31,6 +31,7 @@ OS = platform.system()  # "Windows", "Darwin" (macOS) or "Linux"
 # jarvis.py replaces these in voice mode so timers and safety checks speak out loud
 notify = lambda message: print(f"\n🔔 {message}\n> ", end="", flush=True)
 announce = lambda question: None
+keyboard = True  # False when running always-on (e.g. on a Raspberry Pi): nobody can type "y"
 
 TOOLS = {}  # name -> {"description", "parameters", "func"}
 
@@ -69,6 +70,10 @@ def run_tool(name, args):
         return f"INVALID_INPUT for {name}: {problem}. Please call it again with valid arguments.", True
     try:
         return str(TOOLS[name]["func"](**(args or {}))), False
+    except NeedsKeyboard:
+        return ("Not done: this action has to be approved on a keyboard, and Jarvis is running "
+                "always-on without one. Tell the user to do it another way (for example in the "
+                "Home Assistant or Gmail app, or by running Jarvis in a terminal)."), False
     except TypeError as e:
         return f"Bad arguments for {name}: {e}", True
     except Exception as e:  # report failures to the model instead of crashing
@@ -126,8 +131,15 @@ def ollama_tool_schemas():
     ]
 
 
+class NeedsKeyboard(Exception):
+    """A risky action came up while nobody can approve it (always-on mode)."""
+
+
 def confirm(question):
     """Ask the human before doing anything risky."""
+    if not keyboard:
+        print(f"\n⚠️  Refused (no keyboard to approve it): {question}")
+        raise NeedsKeyboard()
     announce(question)
     answer = input(f"\n⚠️  {question} [y/N] ").strip().lower()
     return answer in ("y", "yes")

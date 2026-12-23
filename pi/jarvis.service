@@ -1,0 +1,21 @@
+# Runs Jarvis in the background, starting at boot. install.sh fills in @JARVIS_DIR@
+# and copies this to ~/.config/systemd/user/jarvis.service.
+#
+# It's a "user" service so it can use your sound system (PipeWire), and "linger"
+# (turned on by install.sh) starts it at boot without anyone logging in.
+
+[Unit]
+Description=J.A.R.V.I.S. voice assistant
+After=pipewire.service wireplumber.service
+
+[Service]
+WorkingDirectory=@JARVIS_DIR@
+EnvironmentFile=@JARVIS_DIR@/jarvis.env
+Environment=PYTHONUNBUFFERED=1
+ExecStart=@JARVIS_DIR@/.venv/bin/python jarvis.py --always-on
+# if it stops for any reason (no network yet, mic unplugged...), try again
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
