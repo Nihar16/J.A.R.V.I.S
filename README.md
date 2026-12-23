@@ -167,6 +167,8 @@ Then run `python jarvis.py` and try:
 - *"I'm going to bed"* (Jarvis works out which devices to switch off)
 - *"Unlock the front door"* (asks you to confirm first)
 - *"Tell everyone dinner's ready"* (see the intercom below)
+- *"Play some jazz in the kitchen"* (see music below)
+- *"Follow me with the music"* (see follow me below)
 
 **Connect your real home:**
 1. Install Home Assistant on a Raspberry Pi, an old PC or in Docker ([guide](https://www.home-assistant.io/installation/)), then add your devices in its app.
@@ -184,6 +186,29 @@ The startup screen shows which mode is active.
 - *"Say 'I'm on my way up' on the bedroom speaker."*
 
 "Everyone" means every speaker Home Assistant can reach, except TVs. To pick which ones, set `JARVIS_ANNOUNCE_SPEAKERS`, e.g. `kitchen, bedroom, media_player.den`. Home Assistant needs a text-to-speech engine for this. Add one under **Settings > Devices & services**: Piper runs on your own hardware, and Google Translate text-to-speech needs nothing to set up. If you have more than one, set `JARVIS_TTS_ENGINE`, e.g. `tts.piper`. In the demo house, announcements are printed instead.
+
+**Music:** Jarvis plays music through [Music Assistant](https://music-assistant.io/), a free add-on for Home Assistant. It plays from Spotify, YouTube Music, Apple Music, Tidal, Deezer, Plex, Jellyfin, your own music files and internet radio, on Sonos, Google Cast, AirPlay and other speakers.
+
+- *"Play some jazz in the kitchen."* (keeps going with similar music)
+- *"Play Abbey Road by the Beatles everywhere."* / *"Put on my Discover Weekly."*
+- *"Add Bohemian Rhapsody to the queue."*
+- *"Pause the music."* / *"Skip this song."* / *"Turn it up."* / *"Set the volume to 30%."*
+- *"What's playing?"*
+
+To set it up, install Music Assistant ([guide](https://music-assistant.io/installation/)), add your music services and speakers in it, then add the **Music Assistant** integration in Home Assistant under **Settings > Devices & services**. Music Assistant adds its own copy of each speaker to Home Assistant, and Jarvis plays music on those copies by itself. So you don't have to name a room every time, set `JARVIS_MUSIC_SPEAKER` to your usual one, e.g. `kitchen`. Pause, skip and volume act on whatever is playing, unless you name a speaker. In the demo house, music is printed instead.
+
+**Follow me:** with motion or presence sensors, Jarvis knows which room you're in:
+
+- *"Follow me with the music."* Music then moves to each room you walk into, and keeps playing from where it was. *"Stop following me"* turns it off.
+- *"Announce it here"* / *"Play some jazz where I am"* use the speaker in the room you're in.
+- *"Which room am I in?"*
+
+Put each motion or presence sensor and each speaker in its room under **Settings > Areas, labels & zones** in Home Assistant. A sensor or speaker without a room is matched by the first word of its name instead ("Kitchen Motion" goes with "Kitchen Speaker"). Moving music needs Music Assistant (above).
+
+- **Walking past doesn't count:** music moves only after you've been in a room for about 20 seconds, and rooms without a speaker, like a hallway, leave it where it is.
+- **It won't take over someone else's music:** motion sensors can't tell people apart, so music only moves when exactly one speaker is playing. It works best when you're the one moving around.
+- **Always on:** set `JARVIS_FOLLOW_ME=1` to start with it on.
+- **Try it in the demo house:** play some music, say *"follow me"*, then type `/pretend room bedroom` (or `kitchen`, `hallway`).
 
 **Safety:** unlocking doors and opening garage doors or gates always asks for your **y** first, whichever brain is running. To change what counts as risky, edit `_is_risky()` in `smarthome.py`. Treat the token like a password: anyone who has it can control your home.
 
@@ -341,6 +366,32 @@ Say **"Hey Jarvis"**. From now on it starts by itself whenever the Pi turns on.
 - **Slow to answer on a Pi 4:** set `JARVIS_WHISPER_MODEL=tiny.en` and `JARVIS_PIPER_VOICE=en_GB-alan-low` in `jarvis.env`.
 - **"Device busy" in check_audio:** stop the service first (`systemctl --user stop jarvis`). Only one program can use a USB microphone at a time.
 
+**A Jarvis in every room:** set up a Pi with a microphone and speaker in each room you want, the same way as above. Then tell each one where it is, in its `jarvis.env`:
+
+```bash
+JARVIS_ROOM=kitchen
+```
+
+- **It answers from the room you're in,** and *"turn on the light"*, *"close the blinds"* or *"play some music here"* mean that room's devices. Use the room's name from Home Assistant (**Settings > Areas, labels & zones**) and put your devices in their rooms there. The startup screen shows how many devices it found in its room.
+- **Only one answers.** When the kitchen and the living room both hear "Hey Jarvis", they check with each other over your home network, and only the one that heard you loudest answers. This adds about a third of a second. It needs nothing set up, as long as they're on the same network. If the wrong room keeps answering because its microphone is louder, set `JARVIS_MULTIROOM_BOOST=0.7` on that one (or above 1 on a quieter one).
+- **Share one memory between them (recommended):** pick one Jarvis that's always on as the main one, then put the same long random phrase on all of them. On the main one:
+
+  ```bash
+  JARVIS_SHARE=1
+  JARVIS_SHARE_TOKEN=pick-a-long-random-phrase
+  ```
+
+  On every other one (use the main one's address; `hostname -I` on it shows its IP):
+
+  ```bash
+  JARVIS_MAIN=http://192.168.1.20:8765
+  JARVIS_SHARE_TOKEN=pick-a-long-random-phrase
+  ```
+
+  Now something you tell the kitchen Jarvis to remember is known in every room, and *"What reminders do I have?"* lists them all. Each reminder is still said in the room where you set it. If that room's Jarvis is off, the main one says it after a minute instead. Only memories and reminders are shared, and only with the token, but it's sent unencrypted, so use it on your home network only. Reminders and memories a room had before stay in its own `data/` folder and aren't used.
+- **Without sharing, each one has its own memory and reminders.** A reminder is spoken in the room where you set it, and something you tell the kitchen Jarvis to remember isn't known in the bedroom.
+- The coordination sends a tiny message (room name and loudness, never audio) on UDP port 50505 on your network only. Set `JARVIS_MULTIROOM=0` to turn it off.
+
 ## 9. Web dashboard
 
 A browser dashboard for Jarvis, in the `web/` folder: a chat you can type or talk to, a reactor core that reacts while Jarvis works, world news on a map, system resources, approvals, a boot screen and a holographic look. It works on computers, tablets and phones, and can be installed like an app. It loads nothing from the internet.
@@ -455,6 +506,14 @@ Then it goes like this:
 | `JARVIS_PERSON` | *(the only person)* | Your person in Home Assistant, e.g. `person.sam`, for place reminders |
 | `JARVIS_ANNOUNCE_SPEAKERS` | *(every speaker but TVs)* | Speakers "everyone" means for announcements, e.g. `kitchen, bedroom` |
 | `JARVIS_TTS_ENGINE` | *(the first one)* | Home Assistant text-to-speech engine for announcements, e.g. `tts.piper` |
+| `JARVIS_MUSIC_SPEAKER` | *(ask)* | Where music plays when you don't say, e.g. `kitchen` |
+| `JARVIS_ROOM` | *(none)* | The room this Jarvis is in, e.g. `kitchen`, when you have one in several rooms |
+| `JARVIS_MULTIROOM_BOOST` | `1` | With several Jarvises: lower to make this one answer less often, raise to make it answer more |
+| `JARVIS_MULTIROOM` | `1` | `0` turns off the coordination between rooms |
+| `JARVIS_SHARE` | *(off)* | `1` on the main Jarvis to share its memories and reminders with the other rooms |
+| `JARVIS_MAIN` | *(none)* | On the other Jarvises: the main one's address, e.g. `http://192.168.1.20:8765` |
+| `JARVIS_SHARE_TOKEN` | *(none)* | The same long random phrase on every Jarvis, for sharing |
+| `JARVIS_FOLLOW_ME` | *(off)* | `1` to start with music following you from room to room |
 | `JARVIS_PHONE_NOTIFY` | *(off)* | Home Assistant notify service to also send place reminders to your phone, e.g. `mobile_app_pixel_8` |
 | `JARVIS_WEB_TOKEN` | *(none)* | Web dashboard: token every chat message must carry |
 | `JARVIS_WEB_HOST` | `127.0.0.1` | Web dashboard: address to listen on (`0.0.0.0` = your whole network) |
@@ -484,7 +543,11 @@ If a safety filter declines a Claude request, the app automatically retries it o
   Both brains pick up new tools automatically.
 - `brains.py`: the tool-use loop. The model asks for a tool, the code checks the tool's inputs, runs it and sends back the result, and this repeats until the model gives a final answer. Replies stream as they're written.
 - `responder.py`: shows the streaming reply and speaks it one sentence at a time.
-- `smarthome.py`: Home Assistant control and the demo house.
+- `smarthome.py`: Home Assistant control, intercom announcements and the demo house.
+- `music.py`: music on the house's speakers through Music Assistant.
+- `rooms.py`: follow me: which room you're in, from motion sensors or `JARVIS_ROOM`, and moving the music with you.
+- `multiroom.py`: with a Jarvis in several rooms, only the one that heard you best answers.
+- `sharing.py`: one Jarvis keeps the memories and reminders for all the rooms.
 - `briefing.py`: the morning briefing and its daily schedule.
 - `googleapps.py`: Google Calendar and Gmail, and the demo calendar and inbox.
 - `voice.py`: wake word and speech-to-text, on one microphone stream.
@@ -499,7 +562,7 @@ If a safety filter declines a Claude request, the app automatically retries it o
 
 ## Ideas for what to build next
 
-1. **Music:** "play some jazz in the kitchen" through [Music Assistant](https://music-assistant.io/) in Home Assistant
+1. **Text Jarvis from your phone:** a Telegram bot that uses the same brain, memories and reminders when you're out
 2. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
 3. **Know who's talking:** recognize each family member's voice, so only you can approve risky actions
 
