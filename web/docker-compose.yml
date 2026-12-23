@@ -1,0 +1,48 @@
+services:
+  # The dashboard itself (nginx serving static files)
+  web:
+    build: .
+    container_name: jarvis-ui
+    ports:
+      - "8080:80"
+    volumes:
+      - ./js/config.js:/usr/share/nginx/html/js/config.js:ro
+      - ./data:/usr/share/nginx/html/data:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"   # lets nginx reach webserver.py on the host
+    restart: unless-stopped
+
+  # Jarvis's voice: Piper text-to-speech, offline after the first voice download
+  tts:
+    build:
+      context: ./agents
+      dockerfile: Dockerfile.tts
+    container_name: jarvis-tts
+    environment:
+      - PIPER_VOICE=en_GB-alan-medium   # or en_GB-northern_english_male-medium
+      - LENGTH_SCALE=0.95               # below 1.0 speaks faster
+    volumes:
+      - ./voices:/voices                # downloaded voice files are kept here
+    restart: unless-stopped
+
+  # Fetches headlines from each country's local outlet (data/feeds.json) every 30 minutes
+  news:
+    image: python:3.12-alpine
+    container_name: jarvis-news
+    command: python /app/news_worker.py --feeds /data/feeds.json --out /data/news.json --every 30
+    volumes:
+      - ./agents:/app:ro
+      - ./data:/data
+    restart: unless-stopped
+
+  # Writes CPU, RAM, storage, network and GPU usage of the host every 3 seconds
+  stats:
+    image: python:3.12-alpine
+    container_name: jarvis-stats
+    command: python /app/stats_agent.py --out /data/stats.json --disk /host --every 3
+    network_mode: host   # so network usage is the host's, not the container's
+    volumes:
+      - ./agents:/app:ro
+      - ./data:/data
+      - /:/host:ro         # so storage usage is the host's root disk
+    restart: unless-stopped
