@@ -1,6 +1,6 @@
 /* J.A.R.V.I.S behaviour. The network itself is js/scene.js; this file tells it what to do.
  * Sections: a page that needs repairing, palette, clock + schedule countdown, voice states,
- * voice (speak), finding Jarvis, files, chat (send/answer), voice input (listen),
+ * the card above the input, voice (speak), finding Jarvis, files, chat (send/answer), voice input (listen),
  * approvals (resolve/counts), switches, emergency stop, panels, boot screen, news, system resources.
  * Demo-only actions say "(Demo)" in their reply: replace those with calls to
  * your backend when you wire it up.
@@ -148,8 +148,27 @@
     if (files && files.length) { var l = document.createElement('ul'); l.className = 'files'; files.forEach(function (f) { l.appendChild(card(f)) }); m.appendChild(l) }
     m.appendChild(document.createTextNode(txt)); var me = document.createElement('div'); me.className = 'meta'; me.textContent = who + ', ' + t12(d); m.appendChild(me); log.appendChild(m); if (m.offsetParent) m.scrollIntoView({ block: 'nearest' }); caption(txt || named(files), cls === 'me')
   }
-  // The talk bar shows the latest line; everything said so far is in the Conversation panel. No line: the greeting.
-  function caption(t, you) { if (!t) { $('greet').hidden = false; $('cap').hidden = true; return } $('greet').hidden = true; var c = $('cap'); c.hidden = false; c.className = you ? 'you' : ''; c.textContent = t; c.scrollTop = 0 }
+  // ---- THE CARD ABOVE THE INPUT ---------------------------------------------
+  // It shows the latest line. No line: the greeting. Once you've had time to read it, it fades out, and the next line
+  // brings it back. The cross closes it sooner. Everything said so far is in the Conversation panel.
+  var box = $('caption'), time = 0, left = 0;                  // seconds it shows, and how many of them are left
+  function caption(t, you) {
+    var g = $('greet'), c = $('cap'); g.hidden = !!t; c.hidden = !t; if (t) { c.className = you ? 'you' : ''; c.textContent = t; c.scrollTop = 0 }
+    time = left = Math.min(60, 7 + Math.round((t || g.textContent.replace(/\s+/g, ' ')).length / 17)); box.classList.remove('gone')
+  }
+  function fade() { left = 0; box.classList.add('gone') }
+  // It stays while you wait for an answer, while he speaks or listens, and while you point at it or copy from it.
+  function needed() {
+    var s = window.getSelection(), mouse = !window.matchMedia || matchMedia('(hover:hover)').matches;   // on a touch screen the last thing you tapped counts as pointed at
+    return open || on || VOICE.busy || mouse && box.matches(':hover') || box.contains(document.activeElement) || s && !s.isCollapsed && box.contains(s.anchorNode)
+  }
+  caption('');
+  setInterval(function () {
+    if (!left || document.hidden || document.documentElement.classList.contains('booting')) return;     // you can't see it yet
+    left = Math.max(left - 1, needed() ? 4 : 0); if (!left) fade()
+  }, 1000);
+  box.addEventListener('scroll', function () { if (left) left = time }, true);                          // still reading a long one
+  if ($('capclose')) $('capclose').addEventListener('click', function (e) { e.stopPropagation(); fade(); if (e.detail) this.blur(); else inp.focus({ preventScroll: true }) });   // closed by keyboard: on to the input. A tap doesn't bring up the phone's own keyboard
   (function () {
     var sel = $('tzpick'); if (!sel) return; var zones = []; try { zones = Intl.supportedValuesOf('timeZone') } catch (e) { }
     if (!zones.length) zones = ['America/Vancouver', 'America/Los_Angeles', 'America/Toronto', 'America/New_York', 'Europe/London', 'Europe/Paris', 'Asia/Kolkata', 'Asia/Tokyo', 'Australia/Sydney', 'UTC'];

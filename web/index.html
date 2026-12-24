@@ -8,8 +8,8 @@
      <title>J.A.R.V.I.S</title>
      <link rel="preload" href="fonts/departure-mono.woff2" as="font" type="font/woff2" crossorigin>
      <link rel="preload" href="fonts/lexend.woff2" as="font" type="font/woff2" crossorigin>
-     <!-- ?v=6: so a browser that saved an earlier dashboard doesn't use its old styles and scripts here -->
-     <link rel="stylesheet" href="css/style.css?v=6">
+     <!-- ?v=7: so a browser that saved an earlier dashboard doesn't use its old styles and scripts here -->
+     <link rel="stylesheet" href="css/style.css?v=7">
      <link rel="manifest" href="manifest.json">
      <link rel="icon" href="icon.svg" type="image/svg+xml">
      <meta name="theme-color" content="#000000">
@@ -410,7 +410,7 @@
           </div>
      </aside>
 
-     <!-- The talk bar: Jarvis's latest line, and where you type or speak. Messages go to the bot if js/config.js has apiUrl set; otherwise you get demo replies.
+     <!-- The talk bar: a card with Jarvis's latest line, which fades out once it could be read, and where you type or speak. Messages go to the bot if js/config.js has apiUrl set; otherwise you get demo replies.
      Files come in with the paperclip, by dropping them anywhere on the page, or by pasting; #files shows the ones not sent yet. -->
      <section class="talk" aria-label="Talk to Jarvis">
           <div class="caption" id="caption">
@@ -420,10 +420,11 @@
                     <span id="np">3</span> need your OK.
                </p>
                <p id="cap" aria-live="polite" hidden></p>
-               <button type="button" id="history" data-open="talk" aria-label="Conversation"><svg width="18" height="18"
-                         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
-                         <path d="M4 5h16v11H9l-5 4z" />
-                    </svg><span>Conversation</span></button>
+               <button type="button" id="capclose" aria-label="Close this message" title="Close"><svg width="16"
+                         height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"
+                         aria-hidden="true">
+                         <path d="M5 5l14 14M19 5L5 19" />
+                    </svg></button>
           </div>
           <ul class="files" id="files" aria-label="Files to send" aria-live="polite" hidden></ul>
           <form class="input" id="cform" onsubmit="return false">
@@ -441,15 +442,24 @@
                          <rect x="9" y="2" width="6" height="12" rx="3" />
                          <path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8" />
                     </svg></button>
-               <button type="submit" class="btn">Send</button>
+               <button type="button" id="history" class="mic" data-open="talk" aria-label="Conversation"
+                    title="Conversation"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
+                         stroke="currentColor" stroke-width="2" aria-hidden="true">
+                         <path d="M4 5h16v11H9l-5 4z" />
+                    </svg></button>
+               <button type="submit" class="btn" aria-label="Send"><svg width="19" height="19" viewBox="0 0 24 24"
+                         fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"
+                         stroke-linejoin="round" aria-hidden="true">
+                         <path d="M12 20V5M5 11.5L12 4.5l7 7" />
+                    </svg><span>Send</span></button>
           </form>
           <p id="vstat" class="meta" role="status"></p>
      </section>
 
      <script src="js/config.js"></script>
      <script src="js/data.js"></script>
-     <script src="js/scene.js?v=6"></script>
-     <script src="js/app.js?v=6"></script>
+     <script src="js/scene.js?v=7"></script>
+     <script src="js/app.js?v=7"></script>
 </body>
 
 </html>

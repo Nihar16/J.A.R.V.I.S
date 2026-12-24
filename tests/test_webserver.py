@@ -301,6 +301,14 @@ def test_the_page_is_there_only_once():
     assert page.count("<body") == page.count("</html>") == 1 and "<<<<<<<" not in page and ">>>>>>>" not in page
 
 
+def test_the_conversation_stays_in_reach_when_the_card_fades():
+    """The card with Jarvis's latest line fades out by itself. The button for the conversation would go with it if it were on there."""
+    page = read("index.html")
+    start, end = page.index('id="caption"'), page.index('id="cform"')
+    assert 'data-open="talk"' not in page[start:end] and 'data-open="talk"' in page[end:]
+    assert 'id="capclose"' in page[start:end]
+
+
 def test_the_page_and_nginx_take_files_as_big_as_jarvis_does():
     script = read("js/app.js")
     assert re.search(rf"\bMAX_BYTES\s*=\s*{attachments.MAX_BYTES // 1_000_000}e6\b", script) and re.search(rf"\bMAX_FILES\s*=\s*{attachments.MAX_FILES}\b", script)
