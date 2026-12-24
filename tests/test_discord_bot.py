@@ -9,6 +9,7 @@ import approval
 import discord_bot
 import smarthome
 import tools
+import voicenotes
 
 
 class FakeChannel:
@@ -16,10 +17,13 @@ class FakeChannel:
 
     def __init__(self):
         self.posts = []
+        self.audio = []  # (text posted with it, audio bytes)
         self.buttons = queue.Queue()
 
-    def post(self, text, view_for=None):
+    def post(self, text, view_for=None, audio=None):
         self.posts.append(text)
+        if audio is not None:
+            self.audio.append((text, audio))
         if view_for:
             self.buttons.put(view_for)
 
@@ -120,3 +124,79 @@ def test_long_replies_are_split_under_discords_limit():
 def test_allowed_users(monkeypatch):
     monkeypatch.setenv("JARVIS_DISCORD_USERS", "123, 456,not-a-number,")
     assert discord_bot.allowed_users() == {123, 456}
+
+
+# ---------------------------------------------------------------- voice messages
+
+class EchoBrain:
+    def chat(self, text, on_text=None, on_tool=None):
+        return f"You said: {text}"
+
+
+@pytest.fixture
+def voice(monkeypatch):
+    """Stand-ins for Whisper and Piper: the 'audio' is just the words, as bytes."""
+    monkeypatch.setattr(voicenotes, "available", lambda: None)
+    monkeypatch.setattr(voicenotes, "transcribe", lambda data: data.decode())
+    monkeypatch.setattr(voicenotes, "voice_note", lambda text: b"OGG:" + text.encode())
+    monkeypatch.delenv("JARVIS_DISCORD_VOICE_REPLIES", raising=False)
+
+
+def test_voice_message_gets_a_spoken_reply_with_the_text(voice):
+    channel = FakeChannel()
+    discord_bot.Chat(channel, EchoBrain, None).receive("", 111, audio=b"turn on the kitchen light")
+    channel.wait_for(1)
+    text, audio = channel.audio[0]
+    assert text == '🎤 "turn on the kitchen light"\n\nYou said: turn on the kitchen light'
+    assert audio == b"OGG:You said: turn on the kitchen light"
+
+
+def test_typed_messages_get_text_unless_always(voice, monkeypatch):
+    channel = FakeChannel()
+    chat = discord_bot.Chat(channel, EchoBrain, None)
+    chat.receive("hi", 111)
+    channel.wait_for(1)
+    assert channel.audio == []
+    monkeypatch.setenv("JARVIS_DISCORD_VOICE_REPLIES", "always")
+    chat.receive("hello", 111)
+    channel.wait_for(2)
+    assert channel.audio == [("You said: hello", b"OGG:You said: hello")]
+
+
+def test_voice_replies_off(voice, monkeypatch):
+    monkeypatch.setenv("JARVIS_DISCORD_VOICE_REPLIES", "0")
+    channel = FakeChannel()
+    discord_bot.Chat(channel, EchoBrain, None).receive("", 111, audio=b"hi")
+    assert channel.wait_for(1) == ['🎤 "hi"\n\nYou said: hi'] and channel.audio == []
+
+
+def test_without_piper_the_reply_comes_as_text(voice, monkeypatch):
+    def broken(text):
+        raise ImportError("No module named 'piper_tts'")
+    monkeypatch.setattr(voicenotes, "voice_note", broken)
+    channel = FakeChannel()
+    discord_bot.Chat(channel, EchoBrain, None).receive("", 111, audio=b"hi")
+    assert channel.wait_for(1) == ['🎤 "hi"\n\nYou said: hi']
+
+
+def test_silence_asks_again(voice):
+    channel = FakeChannel()
+    discord_bot.Chat(channel, EchoBrain, None).receive("", 111, audio=b"")
+    assert "couldn't make out any words" in channel.wait_for(1)[0]
+
+
+def test_voice_message_cancels_an_open_pin_question(voice):
+    chat, channel = chat_with(approval.VoicePin("4227", None))
+    chat.receive("unlock the front door", 111)
+    channel.buttons.get(timeout=5)
+    assert chat.receive("", 111, audio=b"four two two seven") is None  # cancels; the PIN goes in the pop-up
+    channel.wait_for(3)
+    assert lock_state() == "locked"
+
+
+def test_which_voice_messages_are_listened_to(voice, monkeypatch):
+    assert discord_bot.voice_trouble(30, 50_000) is None
+    assert "5 minutes" in discord_bot.voice_trouble(900, 50_000)
+    assert "too big" in discord_bot.voice_trouble(30, 50_000_000)
+    monkeypatch.setattr(voicenotes, "available", lambda: "missing faster_whisper")
+    assert "type it instead" in discord_bot.voice_trouble(30, 50_000)
