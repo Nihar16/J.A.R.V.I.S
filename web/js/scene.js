@@ -49,9 +49,20 @@ for(var i=0;i<150;i++){var d=unit();rays.push([d[0],d[1],d[2]*.55-.12,i%5?.35+rn
 for(i=0;i<620;i++){var g=unit(),b=Math.pow(rnd(),6);stars.push([g[0]*7,g[1]*7,g[2]*7,rnd()*TAU,.35+b*.65,1.1+b*2.6])}
 
 /* ---- STATE ---- */
-var W=0,H=0,ppu=1,cur=null,goal=null,focus=null,free={x:0,y:0},time=0,last=0,yaw=0,pitch=0,rot=[1,0,0,0,1,0,0,0,1],ptr=[0,0],drag=[0,0],vel=[0,0],userZoom=1,held=null;
+var W=0,H=0,ppu=1,cur=null,goal=null,focus=null,free={x:0,y:0},time=0,last=0,yaw=0,pitch=0,rot=[1,0,0,0,1,0,0,0,1],ptr=[0,0],userZoom=1,held=null;
 var busy=0,mood=0,listen=0,level=0,halted=false,halt=0,ignite=dark||.08,igniteTo=ignite,glare=1,tintA=[1,.54,.24],tintB=[1,.82,.69],trail=[.49,1,.35],sats=[],frames=0,sum=0,q=2,dirty=true;
 var topbar=document.querySelector('.top'),talk=document.querySelector('.talk'),panel=document.getElementById('panel');
+
+/* ---- TURNING ---- how you have turned it, kept as a quaternion: any way you like, as far as you like, with no awkward angles */
+var FRONT=[0,0,0,1],you=FRONT,sky=FRONT,spin=[0,0],aim=null,back=null;   // spin: still turning after you let go. aim: where it glides by itself. back: how you had it before a region opened
+function mul(a,b){return[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]]}
+function whole(q){var l=Math.hypot(q[0],q[1],q[2],q[3]);return q.map(function(v){return v/l})}
+function about(x,y,z){var a=Math.hypot(x,y,z),s=a?Math.sin(a/2)/a:0;return[x*s,y*s,z*s,Math.cos(a/2)]}                    // radians around the screen's level, upright and forward axis
+function same(a,b){return a[0]*b[0]+a[1]*b[1]+a[2]*b[2]+a[3]*b[3]}                                                      // 1 or -1: the same way round
+function glide(a,b,f){var k=same(a,b)<0?-1:1;return whole(a.map(function(v,i){return v*k*(1-f)+b[i]*f}))}
+function rows(q){var x=q[0],y=q[1],z=q[2],w=q[3];return[1-2*(y*y+z*z),2*(x*y-w*z),2*(x*z+w*y), 2*(x*y+w*z),1-2*(x*x+z*z),2*(y*z-w*x), 2*(x*z-w*y),2*(y*z+w*x),1-2*(x*x+y*y)]}
+function columns(r){return new Float32Array([r[0],r[3],r[6],r[1],r[4],r[7],r[2],r[5],r[8]])}
+function turnIt(x,y,z){you=whole(mul(about(x,y,z),you));sky=whole(mul(about(x*.35,y*.35,z),sky))}                      // the stars are far away: they follow slower
 
 var area={t:0,b:0,r:0};
 function layout(){                                         // where the network may go: between the top bar, the talk bar and an open panel
@@ -61,7 +72,7 @@ function layout(){                                         // where the network 
  area={t:t+4,b:b-6,r:r,full:!!panel&&!panel.hidden&&b-t<270};           // full: a panel on a phone leaves no room for labels
  reg.forEach(function(g){g.w=g.el.offsetWidth;g.h=g.el.offsetHeight});
  var h=b-t,w=focus?W:r,blob=Math.min(w*.215,(focus?H*.74:h)*.235,240),lab=reg.length?reg[0].h:0,x=Math.min((w/2-blob)*(w<700?1:.82),Math.max(h*.85,300)),y=(focus?H*.37:h/2)-blob*.76-lab*.55;
- goal={X:x/ppu,Y:Math.max(y,40)/ppu,blob:blob/ppu,zoom:1,x:(r/2-W/2)/ppu,y:(H/2-(t+b)/2-lab*.25)/ppu};
+ y=Math.max(y,40);goal={X:x/ppu,Y:y/ppu,Z:Math.min(x,y*1.6)*.75/ppu,blob:blob/ppu,zoom:1,x:(r/2-W/2)/ppu,y:(H/2-(t+b)/2-lab*.25)/ppu};
  if(focus){free={x:goal.x,y:(H/2-(t+b)/2)/ppu};goal.zoom=Math.max(.9,Math.min(2.1,Math.min(r,h)*.40/blob))}   // the open region goes in the middle of what's left
  if(!cur){cur={};for(var k in goal)cur[k]=goal[k]}
  dirty=true}
@@ -72,37 +83,39 @@ function step(dt){
  busy+=((mood?1:0)-busy)*(1-Math.exp(-dt*3));halt+=((halted?1:0)-halt)*(1-Math.exp(-dt*5));ignite+=(igniteTo-ignite)*(1-Math.exp(-dt*2.2));glare+=((focus?.42:1)-glare)*(still?1:1-Math.exp(-dt*4.2));  // the core steps back while a region is open
  level+=((window.JV_LEVEL||0)-level)*(1-Math.exp(-dt*24));
  var go=halted?0:dt*(1+busy*1.1);time+=still?0:go;
- // a slow sway, plus a little of your pointer, plus dragging, which springs back
- if(!held){drag[0]*=Math.exp(-dt*.9);drag[1]*=Math.exp(-dt*.9);drag[0]+=vel[0]*dt*60;drag[1]+=vel[1]*dt*60;vel=vel.map(function(v){return v*Math.exp(-dt*5)})}
- var calm=focus?.35:1,ty=(still?0:Math.sin(time*.155)*.30+Math.sin(time*.071)*.09)*calm+ptr[0]*.16*calm+drag[0],tp=(still?0:Math.sin(time*.12+1)*.10)*calm-ptr[1]*.08*calm+drag[1];
+ // the way you turned it, which stays, plus a slow sway and a little of your pointer
+ if(aim){you=glide(you,aim,f);if(Math.abs(same(you,aim))>.9999999){you=aim;aim=null}}
+ else if(held===null&&(spin[0]||spin[1])){turnIt(spin[0]*dt,spin[1]*dt,0);spin=Math.hypot(spin[0],spin[1])<.02?[0,0]:spin.map(function(v){return v*Math.exp(-dt*2.4)})}
+ var calm=focus?.35:1,ty=(still?0:Math.sin(time*.155)*.30+Math.sin(time*.071)*.09)*calm+ptr[0]*.16*calm,tp=(still?0:Math.sin(time*.12+1)*.10)*calm-ptr[1]*.08*calm;
  yaw+=(ty-yaw)*(1-Math.exp(-dt*6));pitch+=(tp-pitch)*(1-Math.exp(-dt*6));
- var cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);
- rot=[cy,0,sy, sp*sy,cp,-sp*cy, -cp*sy,sp,cp*cy];          // rows of the rotation: turn, then tip
+ rot=rows(mul(about(pitch,yaw,0),you));
  var now=performance.now();
  reg.forEach(function(g){
   g.open+=(g.want-g.open)*(1-Math.exp(-dt*3.4));
   var on=now<g.until?1:focus===g.id?.62:g.hover?.45:busy*.28;g.act+=(on-g.act)*(1-Math.exp(-dt*(on>g.act?7:1.4)));
   var li=focus&&focus!==g.id?.30:1;g.light+=(li-g.light)*f;
   g.spin+=go*.085*g.dir*(1+g.act*2);
-  g.C=[g.u[0]*cur.X,g.u[1]*cur.Y,g.u[2]*Math.min(cur.X,cur.Y*1.6)*.75]});
+  g.C=spot(g.u)});
  var x=goal.x,y=goal.y,z=cur.zoom*(1+(userZoom-1)*(focus?0:1));
- if(focus){var c=turn(find(focus).C);x=free.x-c[0]*z;y=free.y-c[1]*z}
+ if(focus){var c=find(focus).C,s=CAM/Math.max(CAM-c[2]*z,.5);x=free.x/s-c[0]*z;y=free.y/s-c[1]*z}   // in the middle, however near it is
  cur.x+=(x-cur.x)*f;cur.y+=(y-cur.y)*f;cur.z=z;
  sats.forEach(function(s,i){s.on+=((s.gone?0:1)-s.on)*(1-Math.exp(-dt*(s.gone?2.4:3)))});sats=sats.filter(function(s){return!(s.gone&&s.on<.02)})}
 
 function turn(p){return[rot[0]*p[0]+rot[1]*p[1]+rot[2]*p[2],rot[3]*p[0]+rot[4]*p[1]+rot[5]*p[2],rot[6]*p[0]+rot[7]*p[1]+rot[8]*p[2]]}
+function spot(u){var p=turn(u);return[p[0]*cur.X,p[1]*cur.Y,p[2]*cur.Z]}   // turned first and then stretched to the screen, so it fills it and nothing runs into the camera, whichever way it stands
 function screen(p){var d=CAM-p[2]*cur.z,s=CAM/Math.max(d,.2);return[W/2+(p[0]*cur.z+cur.x)*ppu*s,H/2-(p[1]*cur.z+cur.y)*ppu*s,s]}
 
 function place(dt){                                        // the labels: above their region, pushed apart where they'd cover each other
  var min=area.t,max=area.b,k=still?1:1-Math.exp(-dt*9);
  function fit(o){o.x=Math.max(o.w/2+8,Math.min(area.r-o.w/2-8,o.x));o.y=Math.max(min+o.h/2,Math.min(max-o.h/2,o.y))}
- var all=reg.map(function(g){var c=turn([g.C[0]*g.open,g.C[1]*g.open,g.C[2]*g.open]),p=screen([c[0],c[1]+cur.blob*.70,c[2]]),s=Math.max(.8,Math.min(1.12,.72+.28*p[2]*p[2]));
+ var all=reg.map(function(g){var c=[g.C[0]*g.open,g.C[1]*g.open,g.C[2]*g.open],p=screen([c[0],c[1]+cur.blob*.70,c[2]]),s=Math.max(.8,Math.min(1.12,.72+.28*p[2]*p[2]));
    // with a region open, only regions still in view keep their label; they'd pile up at the edges otherwise
    var o={g:g,z:c[2],s:s,w:g.w*s,h:g.h*s,x:p[0],y:p[1],out:area.full||focus&&(focus===g.id||p[0]<0||p[0]>area.r||p[1]<min-10||p[1]>max)};fit(o);o.x0=o.x;o.y0=o.y;return o});
  var near=all.filter(function(o){return!o.out});
- for(var pass=0;pass<14;pass++)for(var i=0;i<near.length;i++)for(var j=i+1;j<near.length;j++){
-  var a=near[i],b=near[j],ox=(a.w+b.w)/2+7-Math.abs(a.x-b.x),oy=(a.h+b.h)/2+7-Math.abs(a.y-b.y);if(ox<=0||oy<=0)continue;
-  if(oy<=ox){var u=(a.y0<b.y0?-1:1)*oy/2;a.y+=u;b.y-=u}else{u=(a.x0<b.x0?-1:1)*ox/2;a.x+=u;b.x-=u}fit(a);fit(b)}
+ // the shorter way first, then up and down, and on a small screen sideways as well, where touching is fine too
+ for(var pass=0,hit=true;hit&&pass<130;pass++){hit=false;var gap=pass<40?7:1;for(var i=0;i<near.length;i++)for(var j=i+1;j<near.length;j++){
+  var a=near[i],b=near[j],ox=(a.w+b.w)/2+gap-Math.abs(a.x-b.x),oy=(a.h+b.h)/2+gap-Math.abs(a.y-b.y);if(ox<=.5||oy<=.5)continue;hit=true;
+  if(pass<14?oy<=ox:pass<40||a.w+b.w+23>area.r||(pass-40)%30>9){var u=(a.y0<b.y0?-1:1)*oy/2;a.y+=u;b.y-=u}else{u=(a.x0<b.x0?-1:1)*ox/2;a.x+=u;b.x-=u}fit(a);fit(b)}}
  all.sort(function(a,b){return b.z-a.z}).forEach(function(o,i){
   var g=o.g;g.dx+=(o.x-o.x0-g.dx)*k;g.dy+=(o.y-o.y0-g.dy)*k;o.x=o.x0+g.dx;o.y=o.y0+g.dy;fit(o);g.seen+=((o.out?0:focus?.92:1)-g.seen)*k;
   var al=Math.max(0,Math.min(1,(g.open-.72)/.25))*g.seen*(focus?1:.66+.34*Math.min(1,Math.max(0,(o.z+.45)/.6)));
@@ -114,9 +127,10 @@ var HEAD='#version 300 es\nprecision highp float;precision highp int;\n';
 var COMMON=HEAD+'uniform mat3 uRot;uniform float uT,uBlob,uZoom,uPx,uIgnite,uBusy;uniform vec2 uRes,uShift;uniform vec3 uC[8],uK[8];uniform vec4 uS[8];\n'
 +'const float CAM=2.6,HALF=1.6;out vec3 vC;out float vA;\n'
 +'vec3 at(vec3 o,float s,int k){float a=uS[k].w,c=cos(a),n=sin(a),op=uS[k].x;o.xz=mat2(c,n,-n,c)*o.xz;vec3 w=.028*vec3(sin(uT*.8+s*6.3),cos(uT*.7+s*9.1),sin(uT*.6+s*4.7));'
-+'return uRot*(uC[k]*op+(o*(1.+.05*uS[k].z)+w)*uBlob*(.15+.85*op))*uZoom+vec3(uShift,0.);}\n'
++'return (uC[k]*op+uRot*((o*(1.+.05*uS[k].z)+w)*uBlob*(.15+.85*op)))*uZoom+vec3(uShift,0.);}\n'
 +'vec4 eye(vec3 p){float d=CAM-p.z;return vec4(p.x*CAM/HALF*uRes.y/uRes.x,p.y*CAM/HALF,0.,d);}\n'
-+'float deep(float z){return clamp(.62+z*.55,.22,1.15);}\n'
++'float near(float z){return 1.-smoothstep(CAM-1.1,CAM-.3,z);}\n'                        // fades out what comes right up to the camera
++'float deep(float z){return clamp(.62+z*.55,.22,1.15)*near(z);}\n'
 +'vec3 tether(vec3 n,vec3 ctrl,float t){vec3 a=vec3(uShift,0.),m=mix(a,n,.55)+uRot*ctrl*uZoom;return mix(mix(a,m,t),mix(m,n,t),t);}\n';
 // a line is a thin ribbon facing you, soft at the edges, so it is the same width on every screen
 var LINE='in vec2 aQ;out float vY;void line(vec3 a,vec3 b,float w){float n=CAM-.22;if(a.z>n&&b.z>n){gl_Position=vec4(3.,3.,0.,1.);vY=0.;return;}'
@@ -131,15 +145,15 @@ var P={
   +'vC=mix(mix(vec3(1.,.93,.86),uK[k],smoothstep(.05,.75,t)),vec3(1.),.12);vA=(.17+.40*exp(-t*7.)+.30*uS[k].z)*deep(a.z)*uS[k].y*uS[k].x*uIgnite;}'},
  rays:{n:6,at:[['iD',4],['iH',2]],mode:'line',data:rays,fs:INK,vs:LINE+'in vec4 iD;in vec2 iH;void main(){vec3 c=vec3(uShift,0.),d=uRot*normalize(iD.xyz);float l=iD.w*(.35+.65*uIgnite)*mix(1.,uZoom,.5)*(1.+.10*sin(uT*.9+iH.x*40.));line(c+d*.02,c+d*l,1.05);'
   +'vec3 w=iH.x<.30?vec3(.58,1.,.70):iH.x<.60?vec3(1.,.58,.76):vec3(1.,.86,.56);vC=w;vA=iH.y*pow(1.-aQ.x,iD.w>1.9?1.15:1.8)*(iD.w>1.9?.36:.50)*uIgnite*(1.+uBusy*.5);}'},
- dots:{n:6,at:[['iA',4],['iM',2]],mode:'point',data:dots,fs:DOT,vs:'in vec4 iA;in vec2 iM;void main(){int k=int(iM.x);vec3 p=at(iA.xyz,iA.w,k);gl_Position=eye(p);float z=deep(p.z);gl_PointSize=max(1.5,(2.5+iM.y*2.1)*uPx*mix(1.,uZoom,.5)*CAM/(CAM-p.z));'
+ dots:{n:6,at:[['iA',4],['iM',2]],mode:'point',data:dots,fs:DOT,vs:'in vec4 iA;in vec2 iM;void main(){int k=int(iM.x);vec3 p=at(iA.xyz,iA.w,k);gl_Position=eye(p);float z=deep(p.z);gl_PointSize=max(1.5,(2.5+iM.y*2.1)*uPx*mix(1.,uZoom,.5)*CAM/max(CAM-p.z,.5));'
   +'vC=mix(uK[k],vec3(1.),.30);vA=z*uS[k].y*uS[k].x*(.62+.25*sin(uT*1.7+iA.w*8.)+.5*uS[k].z);}'},
  pulses:{n:10,at:[['iA',4],['iM',4],['iT',2]],mode:'point',data:pulses,fs:DOT,vs:'in vec4 iA,iM;in vec2 iT;uniform float uIn[8];void main(){int k=int(iM.x);vec3 n=at(iA.xyz,iA.w,k);float s=fract(iT.x+uT*iT.y*(1.+2.2*uS[k].z)),t=mix(s,1.-s,uIn[k]);vec3 p=tether(n,iM.yzw,t);gl_Position=eye(p);'
-  +'float g=.16+uS[k].z;gl_PointSize=(4.+9.*g)*uPx*CAM/(CAM-p.z);vC=mix(uK[k],vec3(1.),.45);vA=g*1.15*smoothstep(0.,.12,s)*smoothstep(1.,.86,s)*uS[k].y*uS[k].x*uIgnite;}'},
+  +'float g=.16+uS[k].z;gl_PointSize=(4.+9.*g)*uPx*CAM/max(CAM-p.z,.5);vC=mix(uK[k],vec3(1.),.45);vA=g*1.15*smoothstep(0.,.12,s)*smoothstep(1.,.86,s)*uS[k].y*uS[k].x*uIgnite*near(p.z);}'},
  orbit:{n:10,at:[['iO',4],['iU',4],['iW',2]],mode:'point',data:orbit,fs:DOT,vs:'in vec4 iO,iU;in vec2 iW;uniform vec2 uOrb;uniform vec3 uTrail;void main(){float a=iO.x+uT*(iU.z>.5?.075:.028);vec3 u=vec3(iU.x,iU.y,0.),v=vec3(iU.w,iW.x,iW.y);'
-  +'vec3 p=uRot*((u*cos(a)+v*sin(a))*iO.y*vec3(uOrb.x,uOrb.y,uOrb.x*.42))*uZoom+vec3(uShift,0.);gl_Position=eye(p);float c=iU.z*smoothstep(1.15,0.,abs(mod(iO.x,6.2832)-1.7));'
+  +'vec3 p=uRot*((u*cos(a)+v*sin(a))*iO.y)*vec3(uOrb.x,uOrb.y,uOrb.x*.42)*uZoom+vec3(uShift,0.);gl_Position=eye(p);float c=iU.z*smoothstep(1.15,0.,abs(mod(iO.x,6.2832)-1.7));'
   +'gl_PointSize=(1.+iO.w*230.+c*10.)*uPx*CAM/max(CAM-p.z,.5);vC=mix(vec3(.80,.90,1.),uTrail,c);vA=(iO.z*.95*deep(p.z*.6)+c*1.2)*uIgnite;}'},
  stars:{n:6,at:[['iP',4],['iS',2]],mode:'point',data:stars,fs:DOT,vs:'in vec4 iP;in vec2 iS;uniform mat3 uSky;void main(){vec3 p=uSky*iP.xyz+vec3(uShift*.25,0.);gl_Position=eye(p);gl_PointSize=max(1.6,iS.y*uPx);vC=vec3(.86,.92,1.);vA=iS.x*(.75+.25*sin(uT*1.1+iP.w*5.));}'},
- sats:{n:4,at:[['iP',4]],mode:'point',data:null,fs:DOT,vs:'in vec4 iP;uniform vec3 uHot;void main(){gl_Position=eye(iP.xyz);gl_PointSize=(20.+7.*sin(uT*2.2+iP.x*3.))*iP.w*uPx*CAM/max(CAM-iP.z,.3);vC=uHot;vA=1.5*iP.w;}'},
+ sats:{n:4,at:[['iP',4]],mode:'point',data:null,fs:DOT,vs:'in vec4 iP;uniform vec3 uHot;void main(){gl_Position=eye(iP.xyz);gl_PointSize=(20.+7.*sin(uT*2.2+iP.x*3.))*iP.w*uPx*CAM/max(CAM-iP.z,.3);vC=uHot;vA=1.5*iP.w*near(iP.z);}'},
  core:{n:0,at:[],mode:'quad',vs:'in vec2 aQ;out vec2 vP;uniform float uR;void main(){vP=vec2(aQ.x*2.-1.,aQ.y);vec3 p=vec3(uShift,0.)+vec3(vP*uR,0.);gl_Position=eye(p);vC=vec3(0.);vA=1.;}',
   fs:'in vec2 vP;in vec3 vC;in float vA;out vec4 o;uniform float uT,uIgnite,uLevel,uBusy;uniform vec3 uA,uB;float h(float n){return fract(sin(n)*43758.5453);}float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h(i),h(i+1.),f);}'
   +'void main(){float r=length(vP);if(r>1.)discard;float a=atan(vP.y,vP.x)/6.2832+.5,L=uLevel*.9+uBusy*.18;'
@@ -186,17 +200,18 @@ function pass(name,to,tex,sx,sy,cut){var g=F[name];gl.bindFramebuffer(gl.FRAMEBU
  if(g.u.uStep)gl.uniform2f(g.u.uStep,sx,sy);if(g.u.uCut)gl.uniform1f(g.u.uCut,cut||0);
  if(g.u.uRes){gl.uniform2f(g.u.uRes,cv.width,cv.height);gl.uniform2f(g.u.uCore,(W/2+cur.x*ppu)*px,(H/2+cur.y*ppu)*px);gl.uniform1f(g.u.uHalt,halt);gl.uniform1f(g.u.uIgnite,ignite*glare);gl.uniform3fv(g.u.uA,tintA)}
  gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
+function satAt(s){var t=time*s.v+s.a,r=s.r*s.on;return spot([Math.cos(t)*r,Math.sin(t*.9+s.b)*.42*r+.12/cur.Y,Math.sin(t)*r*.7/cur.Z])}
 function paint(){
  var n=8,C=new Float32Array(n*3),K=new Float32Array(n*3),S=new Float32Array(n*4),I=new Float32Array(n);
  reg.forEach(function(g,k){C.set(g.C,k*3);K.set(g.c,k*3);S.set([g.open,g.light,g.act,g.spin],k*4);I[k]=g.inward?1:0});
- var m=new Float32Array([rot[0],rot[3],rot[6],rot[1],rot[4],rot[7],rot[2],rot[5],rot[8]]),a=time*.006+yaw*.35,sky=new Float32Array([Math.cos(a),0,-Math.sin(a),0,1,0,Math.sin(a),0,Math.cos(a)]);
+ var m=columns(rot),far=columns(rows(mul(about(0,time*.006+yaw*.35,0),sky)));
  gl.disable(gl.BLEND);
  if(glow){gl.bindFramebuffer(gl.FRAMEBUFFER,T.full.f);gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT)}else pass('plain',null);
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
- var sat=sats.slice(0,MAXSAT).map(function(s){var t=time*s.v+s.a,r=s.r*s.on,p=turn([Math.cos(t)*r*cur.X,Math.sin(t*.9+s.b)*.42*r*cur.Y+.12,Math.sin(t)*r*.7]);return[p[0]*cur.z+cur.x,p[1]*cur.z+cur.y,p[2]*cur.z,Math.min(1,s.on*1.2)]});
+ var sat=sats.slice(0,MAXSAT).map(function(s){var p=satAt(s);return[p[0]*cur.z+cur.x,p[1]*cur.z+cur.y,p[2]*cur.z,Math.min(1,s.on*1.2)]});
  ['stars','orbit','rays','tethers','core','wires','dots','pulses','sats'].forEach(function(k){
   var g=G[k],u=g.u,d=P[k];gl.useProgram(g.p);gl.bindVertexArray(g.vao);
-  if(u.uRot)gl.uniformMatrix3fv(u.uRot,false,m);if(u.uSky)gl.uniformMatrix3fv(u.uSky,false,sky);
+  if(u.uRot)gl.uniformMatrix3fv(u.uRot,false,m);if(u.uSky)gl.uniformMatrix3fv(u.uSky,false,far);
   if(u.uC)gl.uniform3fv(u.uC,C);if(u.uK)gl.uniform3fv(u.uK,K);if(u.uS)gl.uniform4fv(u.uS,S);if(u.uIn)gl.uniform1fv(u.uIn,I);
   gl.uniform1f(u.uT,time);gl.uniform1f(u.uBlob,cur.blob);gl.uniform1f(u.uZoom,cur.z);gl.uniform1f(u.uPx,px);gl.uniform1f(u.uIgnite,k==='core'||k==='rays'?ignite*glare:ignite);gl.uniform1f(u.uBusy,busy);gl.uniform2f(u.uRes,cv.width,cv.height);gl.uniform2f(u.uShift,cur.x,cur.y);
   if(u.uOrb)gl.uniform2f(u.uOrb,cur.X,Math.max(cur.Y,cur.X*.5));if(u.uTrail)gl.uniform3fv(u.uTrail,trail);if(u.uHot)gl.uniform3f(u.uHot,1,.24,.46);
@@ -215,14 +230,14 @@ function paintFlat(){
  var c=flat,s=px;c.setTransform(s,0,0,s,0,0);c.globalCompositeOperation='source-over';var bg=c.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#000000');bg.addColorStop(.55,'#020305');bg.addColorStop(1,'#08050d');c.fillStyle=bg;c.fillRect(0,0,W,H);
  c.globalCompositeOperation='lighter';var o=screen([0,0,0]),lit=ignite*glare,big=Math.min(W,H)*.42*(.4+.6*lit);
  function rgb(v,a){return'rgba('+v.map(function(x){return Math.round(x*255)}).join()+','+a+')'}
- function pos(n,g){var a=g.spin,ca=Math.cos(a),sa=Math.sin(a),x=n[0]*ca-n[2]*sa,z=n[0]*sa+n[2]*ca,b=cur.blob*(.15+.85*g.open);return screen(turn([g.C[0]*g.open+x*b,g.C[1]*g.open+n[1]*b,g.C[2]*g.open+z*b]))}
+ function pos(n,g){var a=g.spin,ca=Math.cos(a),sa=Math.sin(a),x=n[0]*ca-n[2]*sa,z=n[0]*sa+n[2]*ca,b=cur.blob*(.15+.85*g.open),o=turn([x*b,n[1]*b,z*b]);return screen([g.C[0]*g.open+o[0],g.C[1]*g.open+o[1],g.C[2]*g.open+o[2]])}
  c.fillStyle='#cfe0ff';for(var i=0;i<stars.length;i+=4){var t=stars[i],p=screen([t[0]*.42,t[1]*.42,-2.5]);c.globalAlpha=t[4]*.6;c.fillRect(p[0],p[1],1.3,1.3)}c.globalAlpha=1;
  reg.forEach(function(g,k){
   c.strokeStyle=rgb(g.c,(.12+.25*g.act)*g.light*ignite);c.lineWidth=.8;c.beginPath();for(var i=0;i<tethers.length;i+=18)if(tethers[i][4]===k){var e=pos(tethers[i],g);c.moveTo(o[0],o[1]);c.lineTo(e[0],e[1])}c.stroke();
   c.strokeStyle=rgb(g.c,(.62+.38*g.act)*g.light);c.lineWidth=1.1;c.beginPath();for(i=0;i<wires.length;i++)if(wires[i][8]===k){var a=pos(wires[i],g),b=pos(wires[i].slice(4),g);c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1])}c.stroke()});
  c.lineWidth=.7;rays.forEach(function(r){var e=screen(turn([r[0]*r[3]*.6,r[1]*r[3]*.6,r[2]*r[3]*.3]));c.strokeStyle='rgba(255,240,230,'+(.10*r[5]*lit)+')';c.beginPath();c.moveTo(o[0],o[1]);c.lineTo(e[0],e[1]);c.stroke()});
  var g=c.createRadialGradient(o[0],o[1],0,o[0],o[1],big);g.addColorStop(0,'rgba(255,255,255,'+lit+')');g.addColorStop(.07,rgb(tintB,.85*lit));g.addColorStop(.25,rgb(tintA,.22*lit));g.addColorStop(1,rgb(tintA,0));c.fillStyle=g;c.fillRect(o[0]-big,o[1]-big,big*2,big*2);
- sats.forEach(function(s){var t=time*s.v+s.a,p=screen(turn([Math.cos(t)*s.r*s.on*cur.X,Math.sin(t*.9+s.b)*.42*s.r*cur.Y+.12,Math.sin(t)*s.r*.7]));c.fillStyle='rgba(255,61,118,'+s.on+')';c.beginPath();c.arc(p[0],p[1],4,0,TAU);c.fill()});
+ sats.forEach(function(s){var p=screen(satAt(s));c.fillStyle='rgba(255,61,118,'+s.on+')';c.beginPath();c.arc(p[0],p[1],4,0,TAU);c.fill()});
  if(halt>.02){c.globalCompositeOperation='source-over';c.fillStyle='rgba(20,8,12,'+(.45*halt)+')';c.fillRect(0,0,W,H)}}
 
 /* ---- START ---- before anything listens to the canvas, because a failed one has to be swapped for a fresh one */
@@ -238,18 +253,29 @@ function frame(now){
  // QUALITY: a second or so of slow frames makes the picture simpler
  if(gl&&now>2500&&gap<400){sum+=gap;if(++frames>=30||(sum>1500&&frames>5)){if(sum/frames>42&&q>0){q--;dirty=true}frames=sum=0}}}
 
-/* ---- YOU ---- the pointer turns it a little, dragging turns it a lot, the wheel or a pinch zooms */
-var fingers={},pinch=0,moved=0;
-window.addEventListener('pointermove',function(e){if(e.pointerType==='mouse'){ptr[0]=e.clientX/W*2-1;ptr[1]=e.clientY/H*2-1}
- var f=fingers[e.pointerId];if(!f)return;var dx=e.clientX-f[0],dy=e.clientY-f[1];f[0]=e.clientX;f[1]=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);var ks=Object.keys(fingers);
- if(ks.length===2){var a=fingers[ks[0]],b=fingers[ks[1]],d=Math.hypot(a[0]-b[0],a[1]-b[1]);if(pinch)zoom(d/pinch);pinch=d;return}
- vel=[dx*.0016,dy*.0010];drag[0]=Math.max(-1.15,Math.min(1.15,drag[0]+dx*.0052));drag[1]=Math.max(-.7,Math.min(.7,drag[1]+dy*.0036))});
+/* ---- YOU ---- drag to turn it, all the way round in any direction; it stays the way you leave it. A double click on an empty spot turns it
+ * back to the front. The wheel or two fingers zoom, and two fingers can twist it too */
+var fingers={},two=null,moved=0,lastMove=0,tapped=0;
+window.addEventListener('pointermove',function(e){if(e.pointerType==='mouse'){if(held===e.pointerId&&!(e.buttons&1))up(e);ptr[0]=e.clientX/W*2-1;ptr[1]=e.clientY/H*2-1}
+ var f=fingers[e.pointerId];if(!f)return;var dx=e.clientX-f[0],dy=e.clientY-f[1];f[0]=e.clientX;f[1]=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);var ks=Object.keys(fingers),gap=Math.max(8,e.timeStamp-lastMove)/1000;lastMove=e.timeStamp;   // the moment you moved, not when a slow computer gets round to it
+ if(moved>=6){aim=back=null;document.body.classList.add('grab');var on=document.activeElement;if(on&&on.classList.contains('node'))on.blur()}   // from here on it's a drag, not a click
+ if(ks.length>1){var was=two;two=pair();zoom(two[0]/was[0]);turnIt(0,0,Math.atan2(Math.sin(was[1]-two[1]),Math.cos(was[1]-two[1])));spin=[0,0];return}
+ var k=Math.max(.0052,3.6/Math.min(W,H));turnIt(dy*k,dx*k,0);spin=[spin[0]*.5+dy*k/gap*.5,spin[1]*.5+dx*k/gap*.5]});               // a small screen takes no more swipes than a big one
 function zoom(k){userZoom=Math.max(.75,Math.min(1.6,userZoom*k))}
-cv.addEventListener('pointerdown',function(e){fingers[e.pointerId]=[e.clientX,e.clientY];held=e.pointerId;moved=0;pinch=0;vel=[0,0];document.body.classList.add('grab')});
-function up(e){if(!fingers[e.pointerId])return;delete fingers[e.pointerId];pinch=0;if(!Object.keys(fingers).length){held=null;document.body.classList.remove('grab');if(moved<6&&e.type==='pointerup'&&NET.onempty)NET.onempty()}}
+function pair(){var k=Object.keys(fingers),a=fingers[k[0]],b=fingers[k[1]];return b?[Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1])),Math.atan2(b[1]-a[1],b[0]-a[0])]:null}   // two fingers: how far apart, and which way they point
+function down(e){if(e.button)return;if(held===null)moved=0;fingers[e.pointerId]=[e.clientX,e.clientY];held=e.pointerId;lastMove=e.timeStamp;two=pair();spin=[0,0];if(e.target===cv)document.body.classList.add('grab')}
+function up(e){if(!fingers[e.pointerId])return;delete fingers[e.pointerId];two=pair();if(Object.keys(fingers).length)return;
+ held=null;document.body.classList.remove('grab');setTimeout(function(){if(held===null)moved=0},80);var fast=Math.hypot(spin[0],spin[1]);
+ spin=still||e.timeStamp-lastMove>90?[0,0]:spin.map(function(v){return v*Math.min(1,9/(fast||1))});          // let go while moving and it runs on for a moment
+ if(moved>=6||e.type!=='pointerup'||e.target!==cv)return;
+ if(e.timeStamp-tapped<350){tapped=0;aim=FRONT;back=null;userZoom=1}else tapped=e.timeStamp;
+ if(NET.onempty)NET.onempty()}
+cv.addEventListener('pointerdown',down);
 window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
 cv.addEventListener('wheel',function(e){e.preventDefault();zoom(Math.exp(-e.deltaY*.0011))},{passive:false});
-nodes.forEach(function(b){var g=find(b.dataset.open);['pointerenter','focus'].forEach(function(n){b.addEventListener(n,function(){g.hover=true})});['pointerleave','blur'].forEach(function(n){b.addEventListener(n,function(){g.hover=false})})});
+nodes.forEach(function(b){var g=find(b.dataset.open);b.addEventListener('pointerdown',down);                // a drag may start on a label as well, and then it isn't a click
+ b.addEventListener('click',function(e){if(e.detail&&moved>=6){e.preventDefault();e.stopImmediatePropagation()}},true);
+ ['pointerenter','focus'].forEach(function(n){b.addEventListener(n,function(){g.hover=true})});['pointerleave','blur'].forEach(function(n){b.addEventListener(n,function(){g.hover=false})})});
 window.addEventListener('resize',layout);if(document.fonts&&document.fonts.ready)document.fonts.ready.then(layout);
 if(window.ResizeObserver){var ro=new ResizeObserver(layout);[topbar,talk,panel].forEach(function(e){if(e)ro.observe(e)})}
 
@@ -257,12 +283,13 @@ var NET=window.NET={
  regions:reg.map(function(g){return g.id}),onempty:null,
  open:function(id,on){(id?[find(id)]:reg).forEach(function(g){if(g){g.want=on?1:0;if(on)g.until=performance.now()+900;else g.open=0}})},
  ignite:function(v,now){igniteTo=v;if(now)ignite=v},
- focus:function(id){focus=id&&find(id)?id:null;layout()},
+ focus:function(id){var was=focus;focus=id&&find(id)?id:null;layout();if(focus===was)return;                       // an open region is seen from the front; closed again, it all stands as you had it
+  if(focus){if(!was)back=aim||you;aim=FRONT;spin=[0,0]}else if(back){aim=back;back=null}},
  use:function(id,secs){var g=find(id);if(!g)return;g.until=performance.now()+(secs||3)*1000;g.inward=true;trail=g.c;setTimeout(function(){if(performance.now()>=g.until)g.inward=false},(secs||3)*1000+50)},
  mood:function(s){mood=/THINKING|PLANNING|EXECUTING/.test(s);listen=s==='LISTENING'?1:0},
  waiting:function(n){var on=sats.filter(function(s){return!s.gone});while(on.length<Math.min(n,MAXSAT)){var i=on.length,s={a:i*2.1+.6,b:i*1.3,r:1.28+i*.13,v:.16+i*.035,on:0};on.push(s);sats.push(s)}while(on.length>n)on.pop().gone=true},
  halt:function(on){halted=!!on},tint:function(a,b){tintA=hex(a);tintB=hex(b)},
- state:function(){return{webgl:!!gl,quality:q,focus:focus,regions:reg.map(function(g){return{id:g.id,open:+g.open.toFixed(2),act:+g.act.toFixed(2)}}),satellites:sats.filter(function(s){return!s.gone}).length,halted:halted,frame:time}}
+ state:function(){return{webgl:!!gl,quality:q,focus:focus,turn:you.slice(),zoom:userZoom,regions:reg.map(function(g){return{id:g.id,open:+g.open.toFixed(2),act:+g.act.toFixed(2),at:screen(g.C)}}),satellites:sats.filter(function(s){return!s.gone}).length,halted:halted,frame:time}}
 };
 cv.addEventListener('webglcontextlost',function(e){e.preventDefault();gl=null});cv.addEventListener('webglcontextrestored',function(){try{if(setup()){glow=null;dirty=true}}catch(e){}});
 layout();requestAnimationFrame(frame);

@@ -27,6 +27,7 @@ p,h1,h2{margin:0}
 .pill b{font-weight:400;text-transform:uppercase;color:#ffeccb;text-shadow:0 0 9px rgba(255,196,110,.75)}
 .pill span{text-transform:uppercase}
 .pill time{font-variant-numeric:tabular-nums}
+.when{display:flex;align-items:center;gap:16px}
 .lamp{width:15px;height:15px;border-radius:50%;background:radial-gradient(circle,#fff,var(--lamp,var(--ice)) 45%,transparent 72%);box-shadow:0 0 12px var(--lamp,var(--ice));animation:pulse 3.4s ease-in-out infinite}
 .pill[data-state=LISTENING]{--lamp:#ff7ab8}.pill[data-state=THINKING],.pill[data-state=PLANNING],.pill[data-state=EXECUTING],.pill[data-state=TYPING]{--lamp:#ffc46b}.pill[data-state=SPEAKING]{--lamp:#8dffb9}.pill[data-state=HALTED]{--lamp:var(--hot);border-color:var(--hot);box-shadow:0 0 16px rgba(255,84,104,.5)}
 .pill:not([data-state=STANDBY]) .lamp{animation-duration:.9s}
@@ -39,7 +40,7 @@ p,h1,h2{margin:0}
 
 /* ---- REGIONS ---- the labels float with the network: js/scene.js moves them */
 .regions{position:fixed;inset:0;z-index:10;pointer-events:none}
-.node{position:absolute;left:0;top:0;visibility:hidden;pointer-events:auto;padding:7px 13px 8px 12px;border:2px solid var(--c);border-radius:4px;background:color-mix(in srgb,var(--box) 95%,transparent);box-shadow:0 0 12px color-mix(in srgb,var(--c) 48%,transparent),inset 0 0 12px color-mix(in srgb,var(--c) 13%,transparent);font-family:var(--pixel);white-space:nowrap;will-change:transform,opacity}
+.node{position:absolute;left:0;top:0;visibility:hidden;pointer-events:auto;touch-action:none;padding:7px 13px 8px 12px;border:2px solid var(--c);border-radius:4px;background:color-mix(in srgb,var(--box) 95%,transparent);box-shadow:0 0 12px color-mix(in srgb,var(--c) 48%,transparent),inset 0 0 12px color-mix(in srgb,var(--c) 13%,transparent);font-family:var(--pixel);white-space:nowrap;will-change:transform,opacity}
 .node b{display:block;font-size:16.5px;line-height:1.3;font-weight:400;color:var(--c);text-shadow:0 0 9px color-mix(in srgb,var(--c) 80%,transparent)}
 .node span{display:block;font-size:11px;line-height:1.5;color:#fff}
 .node i{font-style:normal}
@@ -180,7 +181,7 @@ body.drop::before{content:"Drop your files to show them to Jarvis";position:fixe
 /* an open panel: the talk bar moves over with the network */
 @media(min-width:900px){.paneled .talk{left:calc((100vw - var(--pw) - 20px)/2);width:min(820px,calc(100vw - var(--pw) - 60px))}}
 /* without js/scene.js the regions are a plain grid */
-.plain .regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;align-content:center;width:min(860px,100%);margin:0 auto;padding:90px 20px 200px}.plain .node{position:static;transform:none!important;opacity:1!important;visibility:visible!important}
+.plain .regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;align-content:center;width:min(860px,100%);margin:0 auto;padding:90px 20px 200px}.plain .node{position:static;touch-action:auto;transform:none!important;opacity:1!important;visibility:visible!important}
 
 /* ---- BOOT SCREEN ---- the regions grow out of the core behind it */
 #boot{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-end;justify-content:center;padding:0 24px calc(7vh + env(safe-area-inset-bottom));background:linear-gradient(transparent 45%,rgba(5,7,16,.72));font:11px/1.75 var(--pixel);cursor:pointer;transition:opacity .6s}
@@ -207,6 +208,7 @@ body.holo .pill b{text-shadow:-1px 0 rgba(255,80,90,.5),1px 0 rgba(90,210,255,.5
 /* ---- SMALLER SCREENS ---- */
 @media(max-width:1099px){.mark{display:none}.top{grid-template-columns:auto 1fr auto}.tools{display:contents}.wait{order:-1}.pill{justify-self:center}.tool{justify-self:start}}
 @media(max-width:899px){
+ .when{flex-direction:column;align-items:flex-start;gap:0;line-height:1.2}#day{font-size:11px}   /* no room beside the clock: the date goes under it */
  .panel{top:auto;left:10px;right:10px;width:auto;max-height:min(58vh,560px);background:#000;-webkit-backdrop-filter:none;backdrop-filter:none}  /* sits on the talk bar: js/app.js sets bottom */
 }
 @media(max-width:699px){
@@ -220,6 +222,7 @@ body.holo .pill b{text-shadow:-1px 0 rgba(255,80,90,.5),1px 0 rgba(90,210,255,.5
  .input{gap:7px}.mic{width:44px}.btn{padding:0 15px}.field{padding:0 12px}.file{width:calc(50% - 4px)}.msg .file{width:100%}
 }
 @media(max-width:389px){.pill span{display:none}}   /* no room for Live next to the seconds */
+@media(max-width:359px){.node span{display:none}}   /* the smallest phones: names only, so the labels don't cover each other however you turn the network */
 @media(max-height:560px){.caption{min-height:52px;padding-top:8px;padding-bottom:8px}.caption p{max-height:2.8em;font-size:15px}.node span{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.panel,.node,.tool,.pill,.field,.mic{background:#000}.caption{background:#050912}.panel,.caption{-webkit-backdrop-filter:none;backdrop-filter:none}}

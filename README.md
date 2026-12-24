@@ -439,7 +439,7 @@ A browser dashboard for Jarvis, in the `web/` folder. A glowing core floats in t
 - **Ask him something** in the bar at the bottom, typed or spoken. When Jarvis checks your calendar, the calendar region lights up at that moment, so you can see what he's doing.
 - **Give him files:** use the paperclip, drop them anywhere on the page, or paste a screenshot, then ask about them: *"Is this trip within my budget?"* He reads photos, PDFs, Word, Excel, PowerPoint and LibreOffice files, text of any kind and recordings, up to 10 files and 20 MB per message. You can keep asking about them for the rest of the conversation. They aren't saved, but with Claude they're sent to Anthropic, like your messages.
 - **Click a region** to fly to it. Its panel opens with quick questions to ask, and the schedule, world news map, system resources, approvals and so on. Escape or the cross takes you back.
-- **Look around:** drag to turn the network, scroll or pinch to zoom.
+- **Look around:** drag to turn the network, all the way round in any direction. It stays the way you leave it; a double click or double tap on an empty spot turns it back to the front. Scroll or pinch to zoom, and twist two fingers to tilt it.
 - **Control** (top right) has the emergency stop, the voice, the colour of the core, hands-free listening, and switches for the boot screen (on every load and refresh) and the holographic look.
 
 Start it from the `jarvis` folder, with your virtual environment active:

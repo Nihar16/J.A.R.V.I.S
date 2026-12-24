@@ -8,8 +8,8 @@
      <title>J.A.R.V.I.S UI</title>
      <link rel="preload" href="fonts/departure-mono.woff2" as="font" type="font/woff2" crossorigin>
      <link rel="preload" href="fonts/lexend.woff2" as="font" type="font/woff2" crossorigin>
-     <!-- ?v=3: so a browser that saved an earlier dashboard doesn't use its old styles and scripts here -->
-     <link rel="stylesheet" href="css/style.css?v=3">
+     <!-- ?v=5: so a browser that saved an earlier dashboard doesn't use its old styles and scripts here -->
+     <link rel="stylesheet" href="css/style.css?v=5">
      <link rel="manifest" href="manifest.json">
      <link rel="icon" href="icon.svg" type="image/svg+xml">
      <meta name="theme-color" content="#070d24">
@@ -37,9 +37,10 @@
 
      <header class="top">
           <p class="mark">J.A.R.V.I.S</p>
-          <!-- What Jarvis is doing, whether his brain is reachable, and the time -->
-          <div class="pill"><i class="lamp"></i><b id="pstate">Standing by</b><span id="plink">Demo</span><time
-                    id="clk">8:55 AM</time></div>
+          <!-- What Jarvis is doing, whether his brain is reachable, and the time and date (DD-MM-YYYY) -->
+          <div class="pill"><i class="lamp"></i><b id="pstate">Standing by</b><span id="plink">Demo</span>
+               <div class="when"><time id="clk">8:55:00 AM</time><time id="day">24-12-2026</time></div>
+          </div>
           <div class="tools">
                <button type="button" class="tool wait" data-open="approvals"><b class="nb">3</b><span> waiting on
                          you</span></button>
@@ -447,8 +448,8 @@
 
      <script src="js/config.js"></script>
      <script src="js/data.js"></script>
-     <script src="js/scene.js?v=3"></script>
-     <script src="js/app.js?v=3"></script>
+     <script src="js/scene.js?v=5"></script>
+     <script src="js/app.js?v=5"></script>
 </body>
 
 </html>

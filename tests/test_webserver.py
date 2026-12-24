@@ -265,10 +265,14 @@ def read(name):
     return (WEB / name).read_text(encoding="utf-8")
 
 
+def table(path, name):
+    """What's inside `var NAME = {...}` in one of the scripts, however an editor has laid the file out."""
+    return re.search(rf"\bvar\s+{name}\s*=\s*\{{(.*?)\}}", read(path), re.S).group(1)
+
+
 def region_tools():
     """REGION_TOOLS in js/app.js: which of Jarvis's tools light up which region."""
-    block = re.search(r"var REGION_TOOLS=\{(.*?)\};", read("js/app.js"), re.S).group(1)
-    return {region: names.split() for region, names in re.findall(r"(\w+):'([^']*)'", block)}
+    return {region: names.split() for region, _, names in re.findall(r"""(\w+)\s*:\s*(['"])(.*?)\2""", table("js/app.js", "REGION_TOOLS"), re.S)}
 
 
 def test_every_tool_lights_up_a_region():
@@ -280,12 +284,12 @@ def test_every_tool_lights_up_a_region():
 
 def test_every_region_has_a_label_a_place_and_a_panel():
     page = read("index.html")
-    labels = re.findall(r'class="node" data-open="(\w+)" style="--c:(#[0-9a-f]{6})"', page)
+    labels = re.findall(r'class="node"\s+data-open="(\w+)"\s+style="--c:\s*(#[0-9a-fA-F]{6});?"', page)
     regions = [name for name, _ in labels]
-    places = re.findall(r"(\w+):\[", re.search(r"var PLACE=\{(.*?)\};", read("js/scene.js")).group(1))
+    places = re.findall(r"(\w+)\s*:\s*\[", table("js/scene.js", "PLACE"))
     assert sorted(regions) == sorted(places) and len({colour for _, colour in labels}) == len(labels) == 8
     assert set(region_tools()) <= set(regions)
-    panels = re.findall(r'class="mod" data-m="(\w+)"', page)
+    panels = re.findall(r'class="mod"\s+data-m="(\w+)"', page)
     assert set(re.findall(r'data-open="(\w+)"', page)) == set(panels) and len(panels) == len(set(panels))
 
 
@@ -298,7 +302,8 @@ def test_the_page_is_there_only_once():
 
 
 def test_the_page_and_nginx_take_files_as_big_as_jarvis_does():
-    assert f"MAX_BYTES={attachments.MAX_BYTES // 1_000_000}e6" in read("js/app.js") and f"MAX_FILES={attachments.MAX_FILES}" in read("js/app.js")
+    script = read("js/app.js")
+    assert re.search(rf"\bMAX_BYTES\s*=\s*{attachments.MAX_BYTES // 1_000_000}e6\b", script) and re.search(rf"\bMAX_FILES\s*=\s*{attachments.MAX_FILES}\b", script)
     api = re.search(r"location /api/ \{(.*?)\}", read("nginx.conf"), re.S).group(1)
     assert int(re.search(r"client_max_body_size (\d+)m;", api).group(1)) * 1024 * 1024 >= webserver.MAX_BODY >= attachments.MAX_BYTES * 4 / 3
 
