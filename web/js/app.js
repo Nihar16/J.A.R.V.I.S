@@ -63,7 +63,8 @@
     var z = TZ.mode === 'auto' ? devZone() : TZ.mode; if (z !== TZ.zone) { var old = TZ.zone; TZ.zone = z; if (old && window.jvAct) jvAct('JARVIS', 'Time zone changed to ' + z.replace(/_/g, ' ') + '.') }
     var dp = parts(d, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZoneName: 'short' });
     if (TZ.abbr && dp.timeZoneName !== TZ.abbr && window.jvAct) jvAct('JARVIS', 'Clock now on ' + dp.timeZoneName + '.'); TZ.abbr = dp.timeZoneName;
-    $('clk').textContent = t12(d); $('dte').textContent = dp.weekday + ' ' + dp.day + ' ' + dp.month + ' ' + dp.year + ' ' + dp.timeZoneName; $('clk').title = $('dte').textContent; $('dte').title = TZ.zone + (TZ.mode === 'auto' ? ' (auto)' : ' (fixed)');
+    $('clk').textContent = t12(d, true); var dn = parts(d, { day: '2-digit', month: '2-digit', year: 'numeric' }), day = $('day'); if (day) day.textContent = dn.day + '-' + dn.month + '-' + dn.year;
+    $('dte').textContent = dp.weekday + ' ' + dp.day + ' ' + dp.month + ' ' + dp.year + ' ' + dp.timeZoneName; $('clk').title = $('dte').textContent; $('dte').title = TZ.zone + (TZ.mode === 'auto' ? ' (auto)' : ' (fixed)');
     var hm = hms(d), h = hm[0] + hm[1] / 60;
     $('tod').textContent = hm[0] < 12 ? 'morning' : hm[0] < 18 ? 'afternoon' : 'evening';
     var nx = rows.find(function (r) { return +r.dataset.h > h }) || rows[0]; rows.forEach(function (r) { r.classList.toggle('now', r === nx) });
