@@ -1,4 +1,4 @@
-/* J.A.R.V.I.S UI styles. The network itself is drawn by js/scene.js; this file is everything in front of it.
+/* J.A.R.V.I.S styles. The network itself is drawn by js/scene.js; this file is everything in front of it.
    Made for OLED: a pixel is either off (#000) or it is light. No greys, and no haze over the black.
    Colours live in :root. The Core buttons in Control override --a, --a2 and --dim (the core and the main buttons; --dim is its last glow before the dark).
    Each region's own colour is --c on its button in index.html; an open panel takes over the colour of its region.
