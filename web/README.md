@@ -8,12 +8,14 @@ A static web dashboard for Jarvis: plain HTML, CSS and JavaScript with no build 
 |---|---|
 | `index.html` | The page layout. Each panel has a `<!-- SAMPLE DATA · ... -->` comment above it saying what to replace. |
 | `css/style.css` | All styles. Colours are in `:root` at the top. |
-| `js/app.js` | All behaviour: clock, schedule countdown, chat, voice, approvals, switches, emergency stop. |
+| `js/scene.js` | The network: the core, the regions, the orbits and the camera. Plain WebGL2, no libraries. |
+| `js/app.js` | All behaviour: panels, clock, schedule countdown, chat, voice, approvals, switches, emergency stop, boot screen. |
 | `js/config.js` | Your settings. Set `apiUrl` to connect the chat to your bot. |
 | `js/data.js` | The world map (every country) and a built-in headline snapshot used until live news arrives. |
 | `data/feeds.json` | One local news outlet per country. Edit this to add or change countries. |
 | `agents/news_worker.py` | Fetches each country's feed and writes `data/news.json`. |
 | `agents/stats_agent.py` | Writes CPU, RAM, storage, network and GPU usage to `data/stats.json` every 3 seconds. |
+| `fonts/` | Departure Mono (labels) and Lexend (text), both under the SIL Open Font License. |
 | `manifest.json`, `icon.svg` | Let phones and desktops install the page like an app. |
 | `Dockerfile`, `nginx.conf`, `docker-compose.yml` | Container setup. |
 
@@ -67,7 +69,7 @@ To change the port, edit `"8080:80"` in `docker-compose.yml`.
 
 ```
 sudo mkdir -p /var/www/jarvis
-sudo cp -r index.html manifest.json icon.svg css js data /var/www/jarvis/
+sudo cp -r index.html manifest.json icon.svg css js fonts data /var/www/jarvis/
 sudo cp nginx.conf /etc/nginx/sites-available/jarvis
 ```
 
@@ -94,9 +96,27 @@ and gets back:
 {"reply": "Jarvis's answer"}
 ```
 
+With `Accept: application/x-ndjson`, which the page sends, `webserver.py` answers line by line instead: one line the moment Jarvis starts using a tool, and the reply at the end. That's what lights up the regions while he works.
+
+```
+{"tool": "list_events"}
+{"reply": "Jarvis's answer"}
+```
+
+Your own backend can send either one.
+
 If `JARVIS_WEB_TOKEN` is set, put the same value in `apiToken`; the page sends it as `Authorization: Bearer <token>`. Anyone who can load the page can read it, so only use it on a private network.
 
 Approvals, the system scan, emergency stop and take control are still demo actions. In `js/app.js`, search for `(Demo)` to find each one.
+
+## The network
+
+- **Regions** are the `<button class="node">` labels in `index.html`. Each has its panel (`data-open`) and its colour (`--c`).
+- **Where a region floats** is `PLACE` at the top of `js/scene.js`: its angle, distance and depth.
+- **What lights it up** is `REGION_TOOLS` at the top of `js/app.js`: the names of Jarvis's tools for each region. When you add a tool to Jarvis, add its name there. The tests remind you if you forget.
+- **The pink satellites** are the things waiting for your OK, one for each.
+- **Slow computers** get a simpler picture by themselves: when frames take too long, the page first draws fewer pixels, then drops the glow. A browser without WebGL2 gets a flat version of the same network.
+- **Less movement or less see-through:** the page follows your system's "reduce motion", "reduce transparency" and "more contrast" settings.
 
 ## World news
 
@@ -117,8 +137,8 @@ Approvals, the system scan, emergency stop and take control are still demo actio
 
 - The mic uses the browser's built-in speech recognition (Chrome or Edge). In those browsers the audio goes to the browser maker's speech service, so voice input isn't fully local. Typed chat stays on your network.
 - The mic only works when the page is served over `https://` or from `localhost`. On your LAN, put it behind a reverse proxy with a certificate (for example Caddy or nginx Proxy Manager) if you want voice from other devices.
-- Spoken replies use the browser's own text-to-speech. Pick the voice in the Control panel; a British male voice is chosen by default when one is installed (on Windows, Settings > Time & language > Speech lets you add English (UK) voices).
-- **Piper voice (default in Docker):** the `tts` container runs Piper, an offline text-to-speech engine, with a British male voice (`en_GB-alan-medium`). The first start downloads the voice (about 60 MB) into `voices/`; after that it needs no internet. In the Control panel the voice menu shows **Piper · en_GB-alan-medium (your server)** at the top and uses it by default. If the voice server is down, the page falls back to the browser voice.
+- Spoken replies use the browser's own text-to-speech. Pick the voice in the Control panel (top right); a British male voice is chosen by default when one is installed (on Windows, Settings > Time & language > Speech lets you add English (UK) voices).
+- **Piper voice (default in Docker):** the `tts` container runs Piper, an offline text-to-speech engine, with a British male voice (`en_GB-alan-medium`). The first start downloads the voice (about 60 MB) into `voices/`; after that it needs no internet. There, the voice menu shows **Piper · en_GB-alan-medium (your server)** at the top and uses it by default. If the voice server is down, the page falls back to the browser voice.
 - To try the other British male voice, set `PIPER_VOICE=en_GB-northern_english_male-medium` in `docker-compose.yml` and run `docker compose up -d`.
 - Without Docker: `pip install piper-tts`, then `python3 agents/tts_server.py` (port 5000), and set `ttsUrl: "http://localhost:5000"` in `js/config.js`.
 - With Piper, the waveform follows the actual audio Jarvis is speaking.
@@ -132,4 +152,5 @@ Once it is served over `https://` (or `localhost`), Chrome and Edge show an inst
 - **Schedule:** each row's `data-h` is the hour (6.5 means 06:30). The next-run countdown is worked out from these.
 - **Approvals:** each `<div class="ap">` is one item. The `<b>` name must match a roster status `id="rs-NAME"` so approving updates the roster. Add `class="h"` to the risk tag for high risk; auto-approve leaves those for you.
 - **World news:** comes from `data/news.json` when the news container runs, otherwise from the snapshot in `js/data.js`.
-- **Palette:** Ember is the default. Colour sets are in the `P` object at the top of `js/app.js`, and the page remembers the last one picked in each browser. To change the default, edit the `--a`, `--a2` and `--dim` values in `:root` at the top of `css/style.css` and the `ember` fallbacks in `pal()`.
+- **Core colour:** Ember is the default. Colour sets are in the `P` object at the top of `js/app.js`, and the page remembers the last one picked in each browser. To change the default, edit the `--a`, `--a2` and `--dim` values in `:root` at the top of `css/style.css` and the `ember` fallbacks in `pal()`.
+- **Quick questions:** each `<button class="ask">` in a panel sends its `data-cmd` to Jarvis, or puts its `data-fill` in the text box for you to finish.
