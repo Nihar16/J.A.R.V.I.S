@@ -602,6 +602,12 @@ The same Jarvis in a Discord direct message, or in a channel of your server when
    JARVIS_DISCORD_USERS=123456789012345678
    ```
 
+**Voice messages:** in a direct message, hold the microphone button and talk. Jarvis writes down what it heard, so you can check it, and answers with an audio reply in its own Piper voice, which Discord plays right in the chat.
+- It uses the same Whisper speech recognition and Piper voice as the voice mode, so install `requirements-voice.txt` on the computer that runs the bot. No microphone or speaker is needed there.
+- If they aren't installed, Jarvis asks you to type instead. If Piper alone is missing, the answer comes as text.
+- `JARVIS_DISCORD_VOICE_REPLIES=0` answers voice messages with text, and `always` answers typed messages out loud too.
+- Voice messages over 5 minutes aren't transcribed. Approving a risky action still uses the private PIN pop-up, never a spoken PIN.
+
 **Where it runs:**
 - **With the voice:** when `JARVIS_DISCORD_TOKEN` is set, `python jarvis.py` (and the Raspberry Pi service) answers on Discord too. Add `JARVIS_DISCORD_REMINDERS=1` to also get every reminder as a direct message.
 - **On its own:** `python discord_bot.py`. Reminders then come only as direct messages.
@@ -676,6 +682,7 @@ They also run on Windows, macOS and Linux for every pull request (see `.github/w
 | `JARVIS_WEB_TOKEN` | *(none)* | Web dashboard: token every chat message must carry |
 | `JARVIS_DISCORD_TOKEN` | *(none)* | Your Discord bot's token, from the developer portal |
 | `JARVIS_DISCORD_USERS` | *(none)* | Discord user IDs allowed to use it, e.g. `123456789012345678` |
+| `JARVIS_DISCORD_VOICE_REPLIES` | `1` | Answer Discord voice messages out loud; `0` for text only, `always` for every message |
 | `JARVIS_DISCORD_REMINDERS` | *(off)* | `1` to also send reminders as Discord direct messages when running with the voice |
 | `JARVIS_TELEGRAM_TOKEN` | *(none)* | Your Telegram bot's token, from @BotFather |
 | `JARVIS_TELEGRAM_USERS` | *(none)* | Telegram user IDs allowed to use it, e.g. `123456789,987654321` |

@@ -16,10 +16,15 @@ It answers direct messages, and messages in a server channel that @mention it, b
 user IDs in JARVIS_DISCORD_USERS. Risky actions (unlocking a door, sending an email, running a
 command) are refused unless JARVIS_VOICE_PIN is set: then Jarvis shows an "Enter PIN" button, and
 the PIN goes in a private pop-up that nobody else sees and that never appears in the chat.
+
+Voice messages work too (in a DM: hold the microphone button): Jarvis transcribes them with Whisper
+and answers with an audio reply in its Piper voice (needs requirements-voice.txt;
+JARVIS_DISCORD_VOICE_REPLIES=0 for text only, or "always" to hear every reply).
 """
 
 import argparse
 import asyncio
+import io
 import os
 import queue
 import re
@@ -30,10 +35,33 @@ import time
 import approval
 import brains
 import tools
+import voicenotes
 
 TOKEN = os.getenv("JARVIS_DISCORD_TOKEN", "").strip()
 MAX_LENGTH = 1990  # Discord's limit is 2000 characters a message
 PIN_WAIT = 90  # seconds to enter the PIN
+MAX_VOICE_SECONDS = 300  # longer voice messages aren't transcribed
+MAX_VOICE_BYTES = 20_000_000
+
+
+def voice_replies():
+    """'voice' (answer voice messages out loud), 'always', or 'off'."""
+    value = os.getenv("JARVIS_DISCORD_VOICE_REPLIES", "1").strip().lower()
+    if value in ("0", "off", "no", "false", "never"):
+        return "off"
+    return "always" if value == "always" else "voice"
+
+
+def voice_trouble(duration, size):
+    """Why a voice message can't be listened to, or None."""
+    missing = voicenotes.available()
+    if missing:
+        return f"I can't listen to voice messages here yet: {missing}. Please type it instead."
+    if (duration or 0) > MAX_VOICE_SECONDS:
+        return f"That's a long one. I only listen to voice messages up to {MAX_VOICE_SECONDS // 60} minutes."
+    if (size or 0) > MAX_VOICE_BYTES:
+        return "That voice message is too big for me."
+    return None
 
 
 def allowed_users():
@@ -78,9 +106,10 @@ class Chat:
         self.lock = threading.Lock()
         threading.Thread(target=self._work, daemon=True).start()
 
-    def receive(self, text, user_id):
-        """Queue a message. Returns a notice to post straight away, or None. (Called on Discord's
-        loop, so it must not post itself: that would wait for the loop it's running on.)"""
+    def receive(self, text, user_id, audio=None):
+        """Queue a message (audio: a voice message's bytes). Returns a notice to post straight away,
+        or None. (Called on Discord's loop, so it must not post itself: that would wait for the
+        loop it's running on.)"""
         if self.pin_answers is not None:
             # A typed message while the PIN question is open cancels it: the PIN goes in the pop-up,
             # never in the chat, where everyone in the channel (and Discord's logs) would see it.
@@ -89,21 +118,49 @@ class Chat:
                 return ("Please don't type your PIN in the chat. Use the Enter PIN button. "
                         "(Delete that message if it had your PIN in it.)")
             return None
-        self.inbox.put((text, user_id))
+        self.inbox.put((text, user_id, audio))
         return None
 
     def _work(self):
         while True:
-            text, user_id = self.inbox.get()
+            text, user_id, audio = self.inbox.get()
             self.asker = user_id
             tools.local.approve = self.approve if self.approver else None  # never the keyboard or voice PIN
+            spoken = audio is not None
+            heard = ""
             try:
+                if spoken:
+                    self.channel.typing()
+                    text = voicenotes.transcribe(audio)
+                    if not text:
+                        self.channel.post("I couldn't make out any words in that. Could you try again?")
+                        continue
+                    heard = f'🎤 "{text}"\n\n'
                 reply = self.answer(text)
             except Exception as e:  # never let one bad turn stop the chat
                 print(f"(Discord turn failed: {e.__class__.__name__}: {e})")
-                reply = "Sorry, something went wrong with that one."
-            for part in split(reply):
+                reply, spoken = "Sorry, something went wrong with that one.", False
+            mode = voice_replies()
+            if mode == "always" or (mode == "voice" and spoken):
+                if not text.startswith("!") and self.reply_with_voice(heard, reply):
+                    continue
+            for part in split(heard + reply):
                 self.channel.post(part)
+
+    def reply_with_voice(self, heard, reply):
+        """The reply as audio, with its text alongside. False if it couldn't be made (text instead)."""
+        try:
+            ogg = voicenotes.voice_note(reply)
+        except Exception as e:  # no Piper here, an odd reply...: the text still gets there
+            print(f"(couldn't make a voice reply: {e.__class__.__name__}: {e})")
+            return False
+        if len(ogg) > MAX_VOICE_BYTES // 2:  # over Discord's 10 MB upload limit for bots
+            return False
+        parts = split(heard + reply)
+        self.channel.post(parts[0], audio=ogg)
+        for part in parts[1:]:
+            self.channel.post(part)
+        return True
 
     def answer(self, text):
         command = text.split()[0].lower() if text.startswith("!") and text.split() else ""
@@ -210,10 +267,12 @@ def _make_client(users, make_brain):
             except Exception as e:
                 print(f"(couldn't post on Discord: {e.__class__.__name__}: {e})")
 
-        def post(self, text, view_for=None):
+        def post(self, text, view_for=None, audio=None):
             async def send():
                 if view_for:  # buttons are made on Discord's loop, which runs them
                     await self.channel.send(text, view=PinView(*view_for))
+                elif audio:  # Discord plays an .ogg attachment inline
+                    await self.channel.send(text, file=discord.File(io.BytesIO(audio), "jarvis.ogg"))
                 else:
                     await self.channel.send(text)
             self._run(send())
@@ -260,12 +319,21 @@ def _make_client(users, make_brain):
                                        f"{message.author.id}: add it to JARVIS_DISCORD_USERS to use me.")
             return
         text = re.sub(rf"<@!?{client.user.id}>", "", message.content).strip()
-        if not text:
+        voice = next((a for a in message.attachments
+                      if a.is_voice_message() or (a.content_type or "").startswith("audio/")), None)
+        audio = None
+        if voice is not None and not text:
+            trouble = voice_trouble(voice.duration, voice.size)
+            if trouble:
+                await message.channel.send(trouble)
+                return
+            audio = await voice.read()
+        if not text and audio is None:
             return
         chat = client.chats.get(message.channel.id)
         if chat is None:
             chat = client.chats[message.channel.id] = Chat(Channel(client, message.channel), make_brain, approver)
-        notice = chat.receive(text, message.author.id)
+        notice = chat.receive(text, message.author.id, audio)
         if notice:
             await message.channel.send(notice)
 
@@ -333,7 +401,10 @@ def start(brain_kind="auto", reminders_too=False):
     who = f"{len(users)} {'person' if len(users) == 1 else 'people'}" if users else \
           "nobody yet: message the bot to get your user ID, then set JARVIS_DISCORD_USERS"
     pin = "PIN in a private pop-up" if approval.pin_from_env() else "risky actions refused"
-    return f"Discord: connecting ({who}; {pin})" + (", and sends reminders" if reminders_too else "")
+    missing = voicenotes.available()
+    voice = f"; voice messages off: {missing}" if missing else \
+            "; voice messages understood" + ("" if voice_replies() == "off" else " and answered out loud")
+    return f"Discord: connecting ({who}; {pin}){', and sends reminders' if reminders_too else ''}{voice}"
 
 
 def main():
