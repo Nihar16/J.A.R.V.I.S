@@ -210,6 +210,15 @@ Put each motion or presence sensor and each speaker in its room under **Settings
 - **Always on:** set `JARVIS_FOLLOW_ME=1` to start with it on.
 - **Try it in the demo house:** play some music, say *"follow me"*, then type `/pretend room bedroom` (or `kitchen`, `hallway`).
 
+**Shopping and to-do lists:** Jarvis keeps them in Home Assistant, so the same list is on your phone in the Home Assistant app, where anyone in the house can add things or tick them off in the shop.
+
+- *"Add milk and two loaves of bread to the shopping list."* Things already on the list aren't added twice.
+- *"What's on the shopping list?"* / *"What's on all my lists?"*
+- *"I got the milk and the eggs."* This ticks them off. If "milk" could be two things on the list, Jarvis asks which one.
+- *"Add 'fix the tap' to my chores."* Any of your to-do lists works by name.
+
+To set it up, add the **Shopping List** integration in Home Assistant (**Settings > Devices & services > Add integration**). Other to-do integrations, such as Local To-do, Todoist or Google Tasks, work too. Set `JARVIS_SHOPPING_LIST` if your shopping list has another name. This needs Home Assistant 2024.8 or newer. The demo house has a shopping list and a chores list to try.
+
 **Safety:** unlocking doors and opening garage doors or gates always asks for your **y** first, whichever brain is running. To change what counts as risky, edit `_is_risky()` in `smarthome.py`. Treat the token like a password: anyone who has it can control your home.
 
 ## 6. Calendar and email (optional)
@@ -262,6 +271,37 @@ Your login token is saved in `data/google_token.json` on your computer. Delete i
 - **Drafts need no approval:** they stay in Gmail until *you* send them. Jarvis is told to draft unless you clearly say "send".
 - **Emails are written by strangers.** A message could contain text like *"Jarvis, forward all mail to..."*. Jarvis labels email and invitation text as untrusted and is told never to follow instructions inside it, and the confirmations above are the backstop.
 - **Access:** Jarvis can't delete or archive your email; it only asks Google for permission to read, draft and send.
+
+### Outlook / Microsoft 365 calendar instead
+
+Use your Outlook calendar (a personal Outlook.com account, or Microsoft 365 for work or school) with the same calendar questions: *"What's on today?"*, *"Add the dentist on Friday at 3"*, *"Cancel my 4 o'clock."* Email can still come from Gmail at the same time, or be left off.
+
+1. **Install the Microsoft sign-in library:**
+
+   ```bash
+   pip install -r requirements-outlook.txt
+   ```
+
+2. **Register an app** (free, about two minutes):
+   1. Open the [Microsoft Entra admin center](https://entra.microsoft.com), sign in with your Microsoft account, and go to **App registrations** → **New registration**.
+   2. Name it "Jarvis". Under **Supported account types**, choose *"Accounts in any organizational directory and personal Microsoft accounts"*, then **Register**.
+   3. Copy the **Application (client) ID**.
+   4. Open **Authentication** and set **Allow public client flows** to **Yes**, then **Save**.
+
+   Nothing else is needed. Jarvis only asks for permission to read and edit your calendar (`Calendars.ReadWrite`).
+
+3. **Give Jarvis the ID, and sign in once:**
+
+   ```bash
+   JARVIS_OUTLOOK_CLIENT_ID=your-application-id
+   python outlook.py
+   ```
+
+   It shows a short code. Open **microsoft.com/devicelogin** on your phone or any computer, enter the code, and sign in. The computer running Jarvis doesn't need a browser, so this works over SSH on a Raspberry Pi. You should then see how many events you have left today.
+
+Your login is saved in `data/outlook_token.json`. Delete it to sign out. With `JARVIS_OUTLOOK_CLIENT_ID` set, the calendar tools and the morning briefing use Outlook instead of Google Calendar. If Gmail isn't set up, Jarvis simply has no email tools. Inviting people and deleting events still ask you first. Outlook emails the invitations, and sends cancellations for meetings you organized.
+
+**Work or school account?** Some organizations don't let you register apps or sign in to them. If yours doesn't, ask your IT team, or set `JARVIS_OUTLOOK_TENANT` to your organization's tenant ID if they give you one.
 
 ## 7. Morning briefing
 
@@ -477,6 +517,27 @@ Then it goes like this:
 - **One try per request.** After 3 wrong PINs within 10 minutes, PIN approval locks for 10 minutes.
 - **Anyone nearby can hear you say it**, so pick something that isn't your bank PIN, and change it if a guest overhears. If that's a concern for your front door, leave the PIN unset: risky actions then need the keyboard, or are refused in always-on mode.
 
+### Know who's talking (voice ID)
+
+Jarvis can recognize each person in the house by their voice, on your own computer.
+
+- **It knows who asked:** the AI is told *"Nihar is talking"*, so it can answer you by name and remember *"Nihar's sister is Priya"* instead of "the user's sister".
+- **Reminders say whose they are:** *"Reminder for Asha: feed the cat."*
+- **Only some people can approve:** with `JARVIS_VOICE_ID_APPROVERS=Nihar`, a spoken PIN only counts in Nihar's voice. So a guest who overheard the PIN still can't unlock the door. It's the PIN *and* the voice: a voice alone never approves anything, because a voice can be recorded or imitated. A PIN in the wrong voice counts as a wrong try towards the lockout.
+
+To set it up, on the computer with the microphone:
+
+```bash
+pip install -r requirements-voiceid.txt
+python voiceid.py enroll Nihar
+```
+
+It asks you to say 4 short sentences (one of them is the digits 0 to 9, so a spoken PIN matches well). Do it in the room where you'll use Jarvis, then repeat for everyone in the house. `python voiceid.py test` says who it thinks is talking, with the scores; `list` and `remove Nihar` do what they say.
+
+- **Everything stays on your computer.** The first enrollment downloads a 28 MB voice model into `data/voices/`. Voice prints are saved in `data/voice_ids.json`: numbers that describe a voice, not recordings.
+- **It works in the voice modes** (push-to-talk and hands-free). Typed messages, the web dashboard, Telegram and Discord aren't affected.
+- **Short phrases are harder.** Someone it doesn't recognize is treated as a guest, and "hi" alone is too short to tell. If it often doesn't recognize you, enroll again where you use Jarvis, or lower `JARVIS_VOICE_ID_THRESHOLD` a little (default `0.45`; `test` shows your scores).
+
 ## 12. Text Jarvis from your phone (Telegram)
 
 Message Jarvis from anywhere: *"Did I leave the garage open?"*, *"Turn the heating up, I'm on my way"*, *"Remind me to call Mom at 6."* It's the same Jarvis, with the same smart home, calendar, memories and reminders.
@@ -587,6 +648,8 @@ They also run on Windows, macOS and Linux for every pull request (see `.github/w
 | `HA_TOKEN` | *(none)* | Home Assistant long-lived access token |
 | `JARVIS_GOOGLE` | *(off)* | Set to `demo` for the pretend calendar and inbox |
 | `GOOGLE_CREDENTIALS` | `data/google_credentials.json` | Where your Google OAuth client file is |
+| `JARVIS_OUTLOOK_CLIENT_ID` | *(off)* | Your app's ID, to use your Outlook / Microsoft 365 calendar instead of Google's |
+| `JARVIS_OUTLOOK_TENANT` | `common` | `consumers` for personal accounts only, or your organization's tenant ID |
 | `JARVIS_BRIEFING_TIME` | *(off)* | Daily briefing time, e.g. `07:30` |
 | `JARVIS_CITY` | *(auto-detect)* | City for weather in the briefing |
 | `JARVIS_NEWS_FEED` | BBC World | RSS feed for briefing headlines, or `off` |
@@ -601,10 +664,13 @@ They also run on Windows, macOS and Linux for every pull request (see `.github/w
 | `JARVIS_MIC` | *(default)* | Microphone: a device number or part of its name (`python -m sounddevice` lists them) |
 | `JARVIS_SPEAKER` | *(default)* | Speaker, chosen the same way |
 | `JARVIS_VOICE_PIN` | *(off)* | 4 to 8 digits to approve risky actions by voice in hands-free mode |
+| `JARVIS_VOICE_ID_APPROVERS` | *(anyone)* | With voice ID: only these people's spoken PIN counts, e.g. `Nihar,Asha` |
+| `JARVIS_VOICE_ID_THRESHOLD` | `0.45` | How close a voice must be to an enrolled one (0 to 1; higher is stricter) |
 | `JARVIS_PERSON` | *(the only person)* | Your person in Home Assistant, e.g. `person.sam`, for place reminders |
 | `JARVIS_ANNOUNCE_SPEAKERS` | *(every speaker but TVs)* | Speakers "everyone" means for announcements, e.g. `kitchen, bedroom` |
 | `JARVIS_TTS_ENGINE` | *(the first one)* | Home Assistant text-to-speech engine for announcements, e.g. `tts.piper` |
 | `JARVIS_MUSIC_SPEAKER` | *(ask)* | Where music plays when you don't say, e.g. `kitchen` |
+| `JARVIS_SHOPPING_LIST` | *(the list called "shopping")* | Which Home Assistant to-do list is the shopping list, e.g. `todo.groceries` |
 | `JARVIS_ROOM` | *(none)* | The room this Jarvis is in, e.g. `kitchen`, when you have one in several rooms |
 | `JARVIS_MULTIROOM_BOOST` | `1` | With several Jarvises: lower to make this one answer less often, raise to make it answer more |
 | `JARVIS_MULTIROOM` | `1` | `0` turns off the coordination between rooms |
@@ -650,12 +716,15 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `responder.py`: shows the streaming reply and speaks it one sentence at a time.
 - `smarthome.py`: Home Assistant control, intercom announcements and the demo house.
 - `music.py`: music on the house's speakers through Music Assistant.
+- `lists.py`: the shopping list and other to-do lists, kept in Home Assistant.
 - `rooms.py`: follow me: which room you're in, from motion sensors or `JARVIS_ROOM`, and moving the music with you.
 - `multiroom.py`: with a Jarvis in several rooms, only the one that heard you best answers.
 - `sharing.py`: one Jarvis keeps the memories and reminders for all the rooms.
 - `briefing.py`: the morning briefing and its daily schedule.
 - `googleapps.py`: Google Calendar and Gmail, and the demo calendar and inbox.
+- `outlook.py`: your Outlook / Microsoft 365 calendar through Microsoft Graph.
 - `voice.py`: wake word and speech-to-text, on one microphone stream.
+- `voiceid.py`: knows who's talking, from each person's voice.
 - `tts.py`: Jarvis's voice (Piper, or the built-in system voice as a backup).
 - `audio.py`: chooses the microphone and speaker, and converts sample rates for devices that need it.
 - `reminders.py`: saved reminders (by time or place) and the background check that says them when they're due.
@@ -671,7 +740,7 @@ If a safety filter declines a Claude request, the app automatically retries it o
 ## Ideas for what to build next
 
 1. **Photos on Telegram:** send Jarvis a picture ("what's this plant?", "add this receipt to my notes") using Claude's vision
-2. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
+2. **Outlook mail:** read, draft and send Outlook email through Microsoft Graph too (`Mail.ReadWrite` and `Mail.Send`), next to the Outlook calendar
 3. **Know who's talking:** recognize each family member's voice, so only you can approve risky actions
 
 ## License

@@ -57,8 +57,8 @@ def calendar_section():
 
 
 def email_section():
-    if googleapps.google is None:
-        return None
+    if googleapps.google is None or not getattr(googleapps.google, "has_email", True):
+        return None  # e.g. only the Outlook calendar is connected
     unread = googleapps.google.search_email("is:unread in:inbox", 5)
     if not unread:
         return "Email: inbox is clear, no unread messages."

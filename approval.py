@@ -66,9 +66,12 @@ def pin_from_env():
 class VoicePin:
     """Use as tools.approve: called with the question, returns True to go ahead."""
 
-    def __init__(self, pin, voice, before_speaking=lambda: None, clock=time.monotonic):
+    def __init__(self, pin, voice, before_speaking=lambda: None, clock=time.monotonic, check_speaker=None):
         self.pin = pin
         self.voice = voice
+        # check_speaker(): None if whoever just said the PIN may approve, else the reason they may not
+        # (voice ID: only some people's PIN counts). Checked before the PIN, so it gives nothing away.
+        self.check_speaker = check_speaker
         self.before_speaking = before_speaking  # e.g. let Jarvis finish its current sentence first
         self.clock = clock
         self.failures = []       # times of recent wrong PINs
@@ -93,6 +96,15 @@ class VoicePin:
         if not digits:
             self.voice.speak("Okay, I won't.")
             print("   (declined)")
+            return False
+        refusal = self.check_speaker() if self.check_speaker else None
+        if refusal:
+            self.failures = [t for t in self.failures if now - t < WINDOW] + [now]  # counts like a wrong PIN
+            if len(self.failures) >= MAX_FAILURES:
+                self.failures.clear()
+                self.locked_until = now + LOCKOUT
+            print("   (refused: not a voice allowed to approve)")
+            self.voice.speak(refusal)
             return False
         if hmac.compare_digest(digits, self.pin):
             self.failures.clear()
