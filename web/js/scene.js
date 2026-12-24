@@ -212,7 +212,7 @@ function paint(){
 /* ---- WITHOUT WEBGL2 ---- the same network, fewer lines, no glow */
 var flat=null;
 function paintFlat(){
- var c=flat,s=px;c.setTransform(s,0,0,s,0,0);c.globalCompositeOperation='source-over';var bg=c.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#070d24');bg.addColorStop(.55,'#101218');bg.addColorStop(1,'#16122c');c.fillStyle=bg;c.fillRect(0,0,W,H);
+ var c=flat,s=px;c.setTransform(s,0,0,s,0,0);c.globalCompositeOperation='source-over';var bg=c.createLinearGradient(0,0,0,H);bg.addColorStop(0,'#000000');bg.addColorStop(.55,'#020305');bg.addColorStop(1,'#08050d');c.fillStyle=bg;c.fillRect(0,0,W,H);
  c.globalCompositeOperation='lighter';var o=screen([0,0,0]),lit=ignite*glare,big=Math.min(W,H)*.42*(.4+.6*lit);
  function rgb(v,a){return'rgba('+v.map(function(x){return Math.round(x*255)}).join()+','+a+')'}
  function pos(n,g){var a=g.spin,ca=Math.cos(a),sa=Math.sin(a),x=n[0]*ca-n[2]*sa,z=n[0]*sa+n[2]*ca,b=cur.blob*(.15+.85*g.open);return screen(turn([g.C[0]*g.open+x*b,g.C[1]*g.open+n[1]*b,g.C[2]*g.open+z*b]))}
