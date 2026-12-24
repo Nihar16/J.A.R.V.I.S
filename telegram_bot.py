@@ -39,6 +39,9 @@ MAX_LENGTH = 4000  # Telegram's limit is 4096 characters a message
 PIN_WAIT = 90  # seconds to type the PIN
 MAX_VOICE_SECONDS = 300  # longer voice messages aren't transcribed
 CAPTION_LENGTH = 1024  # Telegram's limit for the text under a voice note
+MAX_PHOTO_BYTES = 5_000_000  # Claude takes images up to 5 MB
+IMAGE_TYPES = ("image/jpeg", "image/png", "image/gif", "image/webp")  # what Claude and Ollama can look at
+PHOTO_QUESTION = "What's in this photo? Answer briefly."
 
 
 def voice_replies():
@@ -110,8 +113,9 @@ class Bot:
     def handle(self, update):
         msg = update.get("message") or {}
         chat, sender = msg.get("chat", {}), msg.get("from", {})
-        if not (msg.get("text") or msg.get("voice") or msg.get("audio")) or chat.get("type") != "private":
-            return  # photos, stickers, groups: not handled
+        if not (msg.get("text") or msg.get("voice") or msg.get("audio") or photo_of(msg)) \
+                or chat.get("type") != "private":
+            return  # stickers, groups...: not handled
         if sender.get("id") not in self.users:
             print(f"(Telegram: refused a message from user {sender.get('id')} (@{sender.get('username', '?')}); "
                   "add their ID to JARVIS_TELEGRAM_USERS to allow them)")
@@ -216,6 +220,9 @@ class Chat:
                 self.bot.send(self.id, "Sorry, something went wrong with that one.")
 
     def turn(self, msg):
+        photo = photo_of(msg)
+        if photo:
+            return self.look(msg, photo)
         spoken = not msg.get("text")
         if spoken:
             self.action("typing")
@@ -257,11 +264,29 @@ class Chat:
         except (requests.RequestException, RuntimeError):
             pass
 
+    def look(self, msg, photo):
+        """A photo (or an image sent as a file), with its caption as the question."""
+        file_id, kind, size = photo
+        if size > MAX_PHOTO_BYTES:
+            return self.bot.send(self.id, "That image is too big for me. Send it as a photo instead of a file.")
+        if self.brain is None:
+            self.brain = self.bot.make_brain()
+        if not hasattr(self.brain, "attach"):
+            return self.bot.send(self.id, "I can't look at photos with this brain.")
+        self.action("typing")
+        self.brain.attach([(kind, self.bot.download(file_id))])
+        question = (msg.get("caption") or "").strip() or PHOTO_QUESTION
+        try:
+            self.bot.send(self.id, self.answer(question))
+        finally:
+            if self.brain is not None:  # a "/command" caption didn't use it: don't send it with the next message
+                self.brain.images = []
+
     def answer(self, text):
         command = text.split()[0].split("@")[0].lower() if text.startswith("/") else ""
         if command == "/start":
             return ("Hello, I'm Jarvis. Ask me anything, or tell me what to do: \"turn off the lights\", "
-                    "\"remind me to call Mom at 6\". You can send me voice messages too. /reset starts a new conversation, /memory shows what I remember.")
+                    "\"remind me to call Mom at 6\". You can send me voice messages and photos too. /reset starts a new conversation, /memory shows what I remember.")
         if command == "/reset":
             self.brain = None
             return "Okay, fresh start. (What I remember about you stays.)"
@@ -272,6 +297,19 @@ class Chat:
             self.brain = self.bot.make_brain()
         self.action("typing")
         return self.brain.chat(text, on_text=lambda chunk: None, on_tool=lambda name, args: None)
+
+
+def photo_of(msg):
+    """(file id, media type, size) of the photo in a message, or None. Telegram sends each photo in
+    several sizes; the biggest is last. An image sent as a file ("document") counts too."""
+    sizes = msg.get("photo") or []
+    if sizes:
+        best = sizes[-1]
+        return best["file_id"], "image/jpeg", best.get("file_size", 0)  # Telegram re-encodes photos as JPEG
+    doc = msg.get("document") or {}
+    if doc.get("mime_type") in IMAGE_TYPES:
+        return doc["file_id"], doc["mime_type"], doc.get("file_size", 0)
+    return None
 
 
 def check_settings():
