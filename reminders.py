@@ -19,6 +19,7 @@ import requests
 import sharing
 import smarthome
 import tools
+import voiceid
 from tools import DATA_DIR, tool
 
 REMINDERS_FILE = DATA_DIR / "reminders.json"
@@ -79,8 +80,9 @@ def _describe(item, now=None):
 
 
 def _in_room(item):
-    """With shared memory, say which room a reminder will be said in."""
-    return f" [said in the {item['room']}]" if sharing.active and item.get("room") else ""
+    """With shared memory, say which room a reminder will be said in (and with voice ID, whose it is)."""
+    whose = f" (for {item['for']})" if item.get("for") else ""
+    return whose + (f" [said in the {item['room']}]" if sharing.active and item.get("room") else "")
 
 
 def next_time(when, repeat, now):
@@ -147,6 +149,9 @@ def _add(item):
     room = sharing.request_room()  # with shared memory: say it in the room where it was set
     if room:
         item["room"] = room
+    who = voiceid.speaker()  # with voice ID: whose reminder it is
+    if who:
+        item["for"] = who
     with _lock:
         items = _load()
         item = {"id": max([i["id"] for i in items], default=0) + 1, **item}
@@ -218,7 +223,8 @@ def check(now=None):
                 continue
             if now - when <= LATE_LIMIT:
                 late = now - when > dt.timedelta(minutes=5)
-                said.append((f"Reminder{' from ' + _fmt(when, now) if late else ''}: {item['text']}",
+                said.append((f"Reminder{' for ' + item['for'] if item.get('for') else ''}"
+                             f"{' from ' + _fmt(when, now) if late else ''}: {item['text']}",
                              item.get("room")))
             if item["repeat"] != "none":
                 keep.append({**item, "due": next_time(when, item["repeat"], now).isoformat(timespec="minutes")})

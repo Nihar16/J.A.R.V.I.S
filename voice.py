@@ -35,6 +35,7 @@ class Voice:
         self.silence_threshold = silence_threshold
         self.speak_lock = threading.Lock()  # timers can speak from another thread
         self.wake_model = self._load_wake_model() if wake_word else None
+        self.last_audio = None  # what the last listen() recorded (16 kHz floats), e.g. for voice ID
 
         # ~16 s buffer; older audio is dropped so memory never grows
         self.audio_q = queue.Queue(maxsize=200)
@@ -109,6 +110,7 @@ class Voice:
     def listen(self, drain=True, wait_seconds=6.0, max_seconds=20.0, silence_seconds=1.2, quiet=False):
         """Record until the user stops talking, then transcribe.
         Returns "" if nobody spoke within `wait_seconds`."""
+        self.last_audio = None
         if drain:
             self.drain()
         if not quiet:
@@ -140,7 +142,8 @@ class Voice:
 
         if loud_seconds < 0.3:
             return ""
-        segments, _ = self.whisper.transcribe(np.concatenate(chunks), language="en", vad_filter=True)
+        self.last_audio = np.concatenate(chunks)
+        segments, _ = self.whisper.transcribe(self.last_audio, language="en", vad_filter=True)
         text = " ".join(s.text for s in segments).strip()
         # drop the wake phrase if Whisper caught the end of it
         return re.sub(r"^(hey|hi|okay|ok)?[\s,.!]*jarvis[\s,.!?]*", "", text, flags=re.I).strip()
