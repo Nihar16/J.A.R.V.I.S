@@ -57,13 +57,13 @@ function tick(){var d=new Date();
  var z=TZ.mode==='auto'?devZone():TZ.mode;if(z!==TZ.zone){var old=TZ.zone;TZ.zone=z;if(old&&window.jvAct)jvAct('JARVIS','Time zone changed to '+z.replace(/_/g,' ')+'.')}
  var dp=parts(d,{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZoneName:'short'});
  if(TZ.abbr&&dp.timeZoneName!==TZ.abbr&&window.jvAct)jvAct('JARVIS','Clock now on '+dp.timeZoneName+'.');TZ.abbr=dp.timeZoneName;
- $('clk').textContent=t12(d);$('dte').textContent=dp.weekday+' '+dp.day+' '+dp.month+' '+dp.year+' '+dp.timeZoneName;$('clk').title=$('dte').textContent;$('dte').title=TZ.zone+(TZ.mode==='auto'?' (auto)':' (fixed)');
+ $('clk').textContent=t12(d,true);$('dte').textContent=dp.weekday+' '+dp.day+' '+dp.month+' '+dp.year+' '+dp.timeZoneName;$('clk').title=$('dte').textContent;$('dte').title=TZ.zone+(TZ.mode==='auto'?' (auto)':' (fixed)');
  var hm=hms(d),h=hm[0]+hm[1]/60;
  $('tod').textContent=hm[0]<12?'morning':hm[0]<18?'afternoon':'evening';
  var nx=rows.find(function(r){return +r.dataset.h>h})||rows[0];rows.forEach(function(r){r.classList.toggle('now',r===nx)});
  var nowS=hm[0]*3600+hm[1]*60+hm[2],tgt=Math.round(+nx.dataset.h*3600),s=(tgt-nowS+86400)%86400||86400;
  $('nxn').textContent=nx.children[1].textContent;$('cd').textContent=(s>=3600?Math.floor(s/3600)+'h ':'')+p(Math.floor(s%3600/60))+'m '+p(s%60)+'s'}
-tick();setInterval(tick,1000);
+(function next(){setTimeout(next,1000-Date.now()%1000);tick()})();   // on the second, so it never runs behind
 var wv=$('wave');for(var i=0;i<24;i++){wv.appendChild(document.createElement('i'))}
 // ---- VOICE WAVEFORM -------------------------------------------------------
 // Bars follow real sound. While the mic is on they show your voice from the

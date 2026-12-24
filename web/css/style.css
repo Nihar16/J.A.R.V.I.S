@@ -210,16 +210,16 @@ body.holo .pill b{text-shadow:-1px 0 rgba(255,80,90,.5),1px 0 rgba(90,210,255,.5
  .panel{top:auto;left:10px;right:10px;width:auto;max-height:min(58vh,560px);background:rgba(6,9,20,.93);-webkit-backdrop-filter:none;backdrop-filter:none}  /* sits on the talk bar: js/app.js sets bottom */
 }
 @media(max-width:699px){
- .top{padding:calc(10px + env(safe-area-inset-top)) 10px 0;gap:8px}
- .tool{min-width:44px;padding:0 11px;justify-content:center}.tool span{display:none}
- .pill{gap:11px;padding:0 14px 0 9px;font-size:11px}
+ .top{padding:calc(10px + env(safe-area-inset-top)) 10px 0;gap:6px}
+ .tool{min-width:44px;padding:0 6px;justify-content:center}.tool span{display:none}
+ .pill{gap:min(11px,2vw);padding:0 min(14px,2.3vw) 0 min(9px,2vw);font-size:11px}
  .node{padding:5px 9px 6px}.node b{font-size:11px;line-height:1.5}.node span{font-size:11px}
  .talk{width:calc(100vw - 20px);bottom:calc(10px + env(safe-area-inset-bottom))}
  .caption{gap:12px;min-height:60px;padding:11px 11px 11px 16px;border-radius:17px;-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(100deg,rgba(64,78,122,.86),rgba(80,58,136,.88) 45%,rgba(100,58,116,.88) 65%,rgba(64,78,122,.86))}
  .caption p{font-size:15px;max-height:6em}#history{align-self:center;padding:0 12px}#history svg{display:block}#history span{display:none}.wave{display:none}.wave.live,.wave.speak{display:flex;width:44px}.wave i:nth-child(n+13){display:none}
  .input{gap:7px}.mic{width:44px}.btn{padding:0 15px}.field{padding:0 12px}.file{width:calc(50% - 4px)}.msg .file{width:100%}
 }
-@media(max-width:369px){.pill{gap:8px;padding:0 11px 0 8px}.pill span{display:none}}
+@media(max-width:389px){.pill span{display:none}}   /* no room for Live next to the seconds */
 @media(max-height:560px){.caption{min-height:52px;padding-top:8px;padding-bottom:8px}.caption p{max-height:2.8em;font-size:15px}.node span{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}}
 @media(prefers-reduced-transparency:reduce),(prefers-contrast:more){.panel,.node,.tool,.pill,.field,.mic{background:#05070f}.caption{background:#2c2a55}.panel,.caption{-webkit-backdrop-filter:none;backdrop-filter:none}}
