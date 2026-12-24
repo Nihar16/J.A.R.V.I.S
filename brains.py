@@ -107,6 +107,7 @@ class ThinkFilter:
 
 class ClaudeBrain:
     name = "Claude"
+    images = ()  # photos for the next message, set by attach(): [(media type, bytes)]
 
     def __init__(self, model=None, effort=None):
         import anthropic  # imported here so Ollama-only users don't need it
@@ -117,7 +118,6 @@ class ClaudeBrain:
         # "low" keeps replies fast, which matters for a voice assistant. Try "medium" for harder tasks.
         self.effort = effort or os.getenv("JARVIS_EFFORT", "low")
         self.messages = []
-        self.images = []  # photos for the next message: [(media type, bytes)]
 
     def reset(self):
         self.messages = []
@@ -240,6 +240,7 @@ class ClaudeBrain:
 
 class OllamaBrain:
     name = "Ollama"
+    images = ()  # photos for the next message, set by attach()
 
     def __init__(self, model=None, host=None):
         # Pick a model that supports tools: llama3.1, qwen3, mistral-nemo, ...
@@ -248,7 +249,6 @@ class OllamaBrain:
         if not self.host.startswith("http"):
             self.host = "http://" + self.host
         self.messages = []
-        self.images = []
 
     def reset(self):
         self.messages = []

@@ -670,7 +670,7 @@ If a safety filter declines a Claude request, the app automatically retries it o
 
 ## Ideas for what to build next
 
-1. **Photos on Discord too:** the same photo questions in a Discord message, with an image attached
+1. **Photos on Telegram:** send Jarvis a picture ("what's this plant?", "add this receipt to my notes") using Claude's vision
 2. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
 3. **Know who's talking:** recognize each family member's voice, so only you can approve risky actions
 
