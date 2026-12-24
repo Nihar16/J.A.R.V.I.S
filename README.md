@@ -210,6 +210,15 @@ Put each motion or presence sensor and each speaker in its room under **Settings
 - **Always on:** set `JARVIS_FOLLOW_ME=1` to start with it on.
 - **Try it in the demo house:** play some music, say *"follow me"*, then type `/pretend room bedroom` (or `kitchen`, `hallway`).
 
+**Shopping and to-do lists:** Jarvis keeps them in Home Assistant, so the same list is on your phone in the Home Assistant app, where anyone in the house can add things or tick them off in the shop.
+
+- *"Add milk and two loaves of bread to the shopping list."* Things already on the list aren't added twice.
+- *"What's on the shopping list?"* / *"What's on all my lists?"*
+- *"I got the milk and the eggs."* This ticks them off. If "milk" could be two things on the list, Jarvis asks which one.
+- *"Add 'fix the tap' to my chores."* Any of your to-do lists works by name.
+
+To set it up, add the **Shopping List** integration in Home Assistant (**Settings > Devices & services > Add integration**). Other to-do integrations, such as Local To-do, Todoist or Google Tasks, work too. Set `JARVIS_SHOPPING_LIST` if your shopping list has another name. This needs Home Assistant 2024.8 or newer. The demo house has a shopping list and a chores list to try.
+
 **Safety:** unlocking doors and opening garage doors or gates always asks for your **y** first, whichever brain is running. To change what counts as risky, edit `_is_risky()` in `smarthome.py`. Treat the token like a password: anyone who has it can control your home.
 
 ## 6. Calendar and email (optional)
@@ -599,6 +608,7 @@ They also run on Windows, macOS and Linux for every pull request (see `.github/w
 | `JARVIS_ANNOUNCE_SPEAKERS` | *(every speaker but TVs)* | Speakers "everyone" means for announcements, e.g. `kitchen, bedroom` |
 | `JARVIS_TTS_ENGINE` | *(the first one)* | Home Assistant text-to-speech engine for announcements, e.g. `tts.piper` |
 | `JARVIS_MUSIC_SPEAKER` | *(ask)* | Where music plays when you don't say, e.g. `kitchen` |
+| `JARVIS_SHOPPING_LIST` | *(the list called "shopping")* | Which Home Assistant to-do list is the shopping list, e.g. `todo.groceries` |
 | `JARVIS_ROOM` | *(none)* | The room this Jarvis is in, e.g. `kitchen`, when you have one in several rooms |
 | `JARVIS_MULTIROOM_BOOST` | `1` | With several Jarvises: lower to make this one answer less often, raise to make it answer more |
 | `JARVIS_MULTIROOM` | `1` | `0` turns off the coordination between rooms |
@@ -644,6 +654,7 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `responder.py`: shows the streaming reply and speaks it one sentence at a time.
 - `smarthome.py`: Home Assistant control, intercom announcements and the demo house.
 - `music.py`: music on the house's speakers through Music Assistant.
+- `lists.py`: the shopping list and other to-do lists, kept in Home Assistant.
 - `rooms.py`: follow me: which room you're in, from motion sensors or `JARVIS_ROOM`, and moving the music with you.
 - `multiroom.py`: with a Jarvis in several rooms, only the one that heard you best answers.
 - `sharing.py`: one Jarvis keeps the memories and reminders for all the rooms.
