@@ -434,7 +434,12 @@ JARVIS_ROOM=kitchen
 
 ## 9. Web dashboard
 
-A browser dashboard for Jarvis, in the `web/` folder: a chat you can type or talk to, a reactor core that reacts while Jarvis works, world news on a map, system resources, approvals, a boot screen and a holographic look. It works on computers, tablets and phones, and can be installed like an app. It loads nothing from the internet.
+A browser dashboard for Jarvis, in the `web/` folder. A glowing core floats in the middle of a living network, with one region for each thing Jarvis can do: calendar, inbox, smart home, music, memory, world, systems and approvals. It works on computers, tablets and phones, and can be installed like an app. It loads nothing from the internet.
+
+- **Ask him something** in the bar at the bottom, typed or spoken. When Jarvis checks your calendar, the calendar region lights up at that moment, so you can see what he's doing.
+- **Click a region** to fly to it. Its panel opens with quick questions to ask, and the schedule, world news map, system resources, approvals and so on. Escape or the cross takes you back.
+- **Look around:** drag to turn the network, scroll or pinch to zoom.
+- **Control** (top right) has the emergency stop, the voice, the colour of the core, and switches for the boot screen and the holographic look.
 
 Start it from the `jarvis` folder, with your virtual environment active:
 

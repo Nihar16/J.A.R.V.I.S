@@ -1,14 +1,27 @@
-/* J.A.R.V.I.S UI behaviour.
- * Sections: palette + tabs, clock + schedule countdown, voice states,
+/* J.A.R.V.I.S UI behaviour. The network itself is js/scene.js; this file tells it what to do.
+ * Sections: palette, clock + schedule countdown, panels, voice states,
  * chat (send/answer), voice input (listen), approvals (resolve/counts),
- * switches, emergency stop. Demo-only actions say "(Demo)" in their reply:
- * replace those with calls to your backend when you wire it up.
+ * switches, emergency stop, boot screen, news, system resources.
+ * Demo-only actions say "(Demo)" in their reply: replace those with calls to
+ * your backend when you wire it up.
  * Voice input uses the browser's Web Speech API. In Chrome and Edge the
  * audio is sent to the browser maker's speech service, so it is not fully
  * offline. The mic only works on https:// or http://localhost.
  */
 (function(){
 function $(i){return document.getElementById(i)}
+// If js/scene.js can't run at all, the page still works: the regions become a plain list.
+var NET=window.NET||(function(){var n=function(){};document.body.classList.add('plain');return{open:n,ignite:n,focus:n,use:n,mood:n,waiting:n,halt:n,tint:n}})();
+// A region lights up when Jarvis uses one of its tools. Added a tool? Put its name here.
+var REGION_TOOLS={
+ memory:'remember forget take_note read_notes add_to_list show_list check_off',
+ calendar:'list_events create_event delete_event set_reminder set_place_reminder list_reminders cancel_reminder set_timer get_datetime',
+ inbox:'check_email read_email draft_email send_email reply_to_email',
+ home:'list_devices device_status control_device set_light set_temperature announce which_room',
+ music:'play_music music_control now_playing follow_me',
+ world:'morning_briefing get_weather lookup web_search open_website',
+ systems:'system_info run_command open_app'};
+function regionOf(tool){for(var k in REGION_TOOLS)if(REGION_TOOLS[k].split(' ').indexOf(tool)>=0)return k;return null}
 function p(n){return('0'+n).slice(-2)}
 // 12-hour time with AM/PM, e.g. 5:11 PM or 5:11:08 PM
 // ---- TIME ZONE ------------------------------------------------------------
@@ -24,33 +37,31 @@ function t12(d,sec){var o={hour:'numeric',minute:'2-digit',hour12:true};if(sec)o
 function hms(d){var r=parts(d,{hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});return[+r.hour%24,+r.minute,+r.second]}
 var P={cyan:['#5fe3ff','#bff6ff','#2b6b7c'],blue:['#3b8bff','#b9d4ff','#23406f'],ember:['#ff8a3d','#ffd2b0','#7a3a18'],ice:['#e8f4ff','#ffffff','#5f7180']};
 // Palette: Ember is the default. The last choice is remembered in this browser.
-function pal(name){var c=P[name]||P.ember,r=document.documentElement.style;r.setProperty('--a',c[0]);r.setProperty('--a2',c[1]);r.setProperty('--dim',c[2]);document.querySelectorAll('.pb').forEach(function(x){x.classList.toggle('on',x.dataset.p===name)});try{localStorage.setItem('jarvis-palette',name)}catch(e){}}
+function pal(name){var c=P[name]||P.ember,r=document.documentElement.style;r.setProperty('--a',c[0]);r.setProperty('--a2',c[1]);r.setProperty('--dim',c[2]);document.querySelectorAll('.pb').forEach(function(x){var on=x.dataset.p===name;x.classList.toggle('on',on);x.setAttribute('aria-pressed',on)});try{localStorage.setItem('jarvis-palette',name)}catch(e){}NET.tint(c[0],c[1])}
 document.querySelectorAll('.pb').forEach(function(b){b.addEventListener('click',function(){pal(b.dataset.p)})});
 var saved='ember';try{saved=localStorage.getItem('jarvis-palette')||'ember'}catch(e){}pal(saved);
-document.querySelectorAll('.tab').forEach(function(t){t.addEventListener('click',function(){document.querySelectorAll('.tab').forEach(function(x){x.classList.toggle('on',x===t)})})});
-var D=['SUN','MON','TUE','WED','THU','FRI','SAT'],M=['JAN','FEB','MAR','APR','MAY','JUN','JUL','AUG','SEP','OCT','NOV','DEC'];
 var rows=[].slice.call(document.querySelectorAll('.sch'));
 function tick(){var d=new Date();
  var z=TZ.mode==='auto'?devZone():TZ.mode;if(z!==TZ.zone){var old=TZ.zone;TZ.zone=z;if(old&&window.jvAct)jvAct('JARVIS','Time zone changed to '+z.replace(/_/g,' ')+'.')}
  var dp=parts(d,{weekday:'short',day:'numeric',month:'short',year:'numeric',timeZoneName:'short'});
  if(TZ.abbr&&dp.timeZoneName!==TZ.abbr&&window.jvAct)jvAct('JARVIS','Clock now on '+dp.timeZoneName+'.');TZ.abbr=dp.timeZoneName;
- $('clk').textContent=t12(d,true);$('dte').textContent=(dp.weekday+' '+dp.day+' '+dp.month+' '+dp.year+' '+dp.timeZoneName).toUpperCase();$('dte').title=TZ.zone+(TZ.mode==='auto'?' (auto)':' (fixed)');
+ $('clk').textContent=t12(d);$('dte').textContent=dp.weekday+' '+dp.day+' '+dp.month+' '+dp.year+' '+dp.timeZoneName;$('clk').title=$('dte').textContent;$('dte').title=TZ.zone+(TZ.mode==='auto'?' (auto)':' (fixed)');
  var hm=hms(d),h=hm[0]+hm[1]/60;
  $('tod').textContent=hm[0]<12?'morning':hm[0]<18?'afternoon':'evening';
  var nx=rows.find(function(r){return +r.dataset.h>h})||rows[0];rows.forEach(function(r){r.classList.toggle('now',r===nx)});
  var nowS=hm[0]*3600+hm[1]*60+hm[2],tgt=Math.round(+nx.dataset.h*3600),s=(tgt-nowS+86400)%86400||86400;
  $('nxn').textContent=nx.children[1].textContent;$('cd').textContent=(s>=3600?Math.floor(s/3600)+'h ':'')+p(Math.floor(s%3600/60))+'m '+p(s%60)+'s'}
 tick();setInterval(tick,1000);
-var wv=$('wave');for(var i=0;i<60;i++){wv.appendChild(document.createElement('i'))}
+var wv=$('wave');for(var i=0;i<24;i++){wv.appendChild(document.createElement('i'))}
 // ---- VOICE WAVEFORM -------------------------------------------------------
 // Bars follow real sound. While the mic is on they show your voice from the
 // microphone (Web Audio analyser). While Jarvis speaks they follow its speech,
 // word by word. The browser can't hand speech output to the page as audio, so
 // Jarvis's side is driven by its word timings rather than the actual sound.
 // When nothing is talking the line sits almost flat. window.JV_LEVEL (0..1)
-// is shared with the particle core so it swells with the voice too.
+// is shared with the core (js/scene.js) so it swells with the voice too.
 var VW=(function(){
- var bars=[].slice.call(wv.children),n=bars.length,mode='idle',an=null,buf=null,stream=null,actx=null,env=0,lastB=0,ph=0,cur=new Array(n).fill(0);
+ var bars=[].slice.call(wv.children),n=bars.length,mode='idle',drawn=[],an=null,buf=null,stream=null,actx=null,env=0,lastB=0,ph=0,cur=new Array(n).fill(0);
  window.JV_LEVEL=0;
  function startMic(){if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)return;
   navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(function(s){
@@ -69,28 +80,33 @@ var VW=(function(){
    env*=.9;
    for(i=0;i<n;i++){var c2=1-Math.abs(i-(n-1)/2)/((n-1)/2);target[i]=env*(.25+.75*c2)*(.55+.45*Math.abs(Math.sin(i*1.7+ph*3)*Math.cos(i*.53-ph*2)))}
    lvl=env*.7}
-  else{for(i=0;i<n;i++)target[i]=.035+.02*Math.sin(i*.5+ph)}
-  for(i=0;i<n;i++){cur[i]+=(target[i]-cur[i])*.45;bars[i].style.height=Math.max(4,Math.min(100,cur[i]*100)).toFixed(1)+'%'}
+  else{for(i=0;i<n;i++)target[i]=.06}
+  for(i=0;i<n;i++){cur[i]+=(target[i]-cur[i])*.45;var h=Math.max(.06,Math.min(1,cur[i])).toFixed(2);if(h!==drawn[i])bars[i].style.transform='scaleY('+(drawn[i]=h)+')'}
   window.JV_LEVEL+=(lvl-window.JV_LEVEL)*.3}
  requestAnimationFrame(loop);
- return{ctx:ctx,out:function(a){an=a;buf=new Uint8Array(a.frequencyBinCount);mode='out';wv.classList.add('speak')},outEnd:function(){if(mode==='out'){mode='idle';an=null}wv.classList.remove('speak')},mic:startMic,stopMic:stopMic,speaking:function(on){mode=on?'tts':(mode==='tts'?'idle':mode);wv.classList.toggle('speak',!!on);if(on)bump(.8)},word:function(){bump(.75+Math.random()*.25)},heard:function(){if(mode==='mic-sim')bump(.8)}};
+ return{ctx:ctx,out:function(a){an=a;buf=new Uint8Array(a.frequencyBinCount);mode='out';wv.classList.add('speak');talking(true)},outEnd:function(){if(mode==='out'){mode='idle';an=null}wv.classList.remove('speak');talking(false)},mic:startMic,stopMic:stopMic,speaking:function(on){mode=on?'tts':(mode==='tts'?'idle':mode);wv.classList.toggle('speak',!!on);talking(!!on);if(on)bump(.8)},word:function(){bump(.75+Math.random()*.25)},heard:function(){if(mode==='mic-sim')bump(.8)}};
 })();
 var states=document.querySelectorAll('#states div');
-// Voice/typing state indicator. Order of a request: TYPING or LISTENING (input),
-// then THINKING -> PLANNING -> EXECUTING. Earlier steps get a tick, the unused
-// input mode is dimmed. STANDBY clears everything.
-var ORDER=['TYPING','LISTENING','THINKING','PLANNING','EXECUTING'],via=null;
-function setS(s){$('vs').textContent=s;var i=ORDER.indexOf(s);if(s==='TYPING'||s==='LISTENING')via=s;if(s==='STANDBY')via=null;
+// What Jarvis is doing, shown in the pill at the top, in the Conversation panel and by the core.
+// Order of a request: TYPING or LISTENING (input), then THINKING -> PLANNING -> EXECUTING.
+// Earlier steps get a tick, the unused input mode is dimmed. STANDBY clears everything.
+var ORDER=['TYPING','LISTENING','THINKING','PLANNING','EXECUTING'],via=null,state='STANDBY',speaking=false,stopped=false;
+var SAY={STANDBY:'Standing by',TYPING:'Typing',LISTENING:'Listening',THINKING:'Thinking',PLANNING:'Planning',EXECUTING:'Doing it',SPEAKING:'Speaking',HALTED:'Halted'};
+function pill(){var s=stopped?'HALTED':speaking&&state==='STANDBY'?'SPEAKING':state;$('pstate').textContent=SAY[s];document.querySelector('.pill').dataset.state=s}
+function talking(on){speaking=on;pill()}
+function setS(s){state=s;var i=ORDER.indexOf(s);if(s==='TYPING'||s==='LISTENING')via=s;if(s==='STANDBY')via=null;
  states.forEach(function(d){var k=ORDER.indexOf(d.dataset.s),inp=k<2;
   d.classList.toggle('on',d.dataset.s===s);
   d.classList.toggle('done',i>1&&(inp?d.dataset.s===via:k<i));
   d.classList.toggle('skip',i>1&&inp&&via&&d.dataset.s!==via)});
- wv.classList.toggle('typing',s==='TYPING')}
+ NET.mood(s);pill()}
 function now(){return t12(new Date(),true)}
 window.jvAct=function(a,b,c){act(a,b,c)};
 function act(who,txt,w){var a=document.createElement('div');a.className='ai'+(w?' w':'');a.innerHTML='<span class="t"></span><b></b><span></span>';a.children[0].textContent=now();a.children[1].textContent=who;a.children[2].textContent=txt;$('act').insertBefore(a,$('act').firstChild)}
 var log=$('chatlog'),inp=$('cin');
-function add(cls,txt,who){var d=new Date(),m=document.createElement('div');m.className='msg '+cls;m.textContent=txt;var me=document.createElement('div');me.className='meta';me.textContent=who+' · '+t12(d);m.appendChild(me);log.appendChild(m);log.scrollTop=log.scrollHeight}
+function add(cls,txt,who){var d=new Date(),m=document.createElement('div');m.className='msg '+cls;m.textContent=txt;var me=document.createElement('div');me.className='meta';me.textContent=who+', '+t12(d);m.appendChild(me);log.appendChild(m);if(m.offsetParent)m.scrollIntoView({block:'nearest'});caption(txt,cls==='me')}
+// The talk bar shows the latest line; everything said so far is in the Conversation panel.
+function caption(t,you){$('greet').hidden=true;var c=$('cap');c.hidden=false;c.className=you?'you':'';c.textContent=t;c.scrollTop=0}
 (function(){var sel=$('tzpick');if(!sel)return;var zones=[];try{zones=Intl.supportedValuesOf('timeZone')}catch(e){}
  if(!zones.length)zones=['America/Vancouver','America/Los_Angeles','America/Toronto','America/New_York','Europe/London','Europe/Paris','Asia/Kolkata','Asia/Tokyo','Australia/Sydney','UTC'];
  var o=document.createElement('option');o.value='auto';o.textContent='Auto · '+devZone().replace(/_/g,' ');sel.appendChild(o);
@@ -128,26 +144,42 @@ function speakPiper(t,fallback){var cfg=window.JARVIS_CONFIG||{};stopVoice();
 function speak(t){if(!$('sw-speak').classList.contains('on'))return;t=t.replace(/\(Demo[^)]*\)/g,'').trim();
  if(VOICE.piper&&(window.JARVIS_CONFIG||{}).ttsUrl){speakPiper(t,function(){speakBrowser(t)});return}speakBrowser(t)}
 function speakBrowser(t){stopVoice();if(window.speechSynthesis){var u=new SpeechSynthesisUtterance(t.replace(/\(Demo[^)]*\)/g,''));if(VOICE.v){u.voice=VOICE.v;u.lang=VOICE.v.lang}u.rate=1.04;u.pitch=.92;u.onstart=function(){VW.speaking(true)};u.onboundary=function(){VW.word()};u.onend=u.onerror=function(){VW.speaking(false)};speechSynthesis.cancel();speechSynthesis.speak(u)}}
-function reply(t){add('bot',t,'JARVIS');speak(t)}
-function send(v){v=(v||inp.value).trim();if(!v)return;if(!via)via='TYPING';add('me',v,'YOU · WEB');act('YOU',v);inp.value='';setS('THINKING');setTimeout(function(){setS('PLANNING')},900);setTimeout(function(){setS('EXECUTING')},1800);setTimeout(function(){answer(v)},2700)}
+function reply(t){add('bot',t,'Jarvis');speak(t)}
+var open=0;                                                // messages still waiting for an answer
+function send(v){v=(v||inp.value).trim();if(!v)return;if(!via)via='TYPING';add('me',v,'You');act('YOU',v);inp.value='';open++;setS('THINKING');setTimeout(function(){if(open&&state==='THINKING')setS('PLANNING')},900);answer(v)}
 // ---- BOT CONNECTION -------------------------------------------------------
 // Set apiUrl in js/config.js to send messages to your own Jarvis backend.
 // The page POSTs {"text": "..."} and expects JSON back: {"reply": "..."}.
+// webserver.py answers line by line instead (application/x-ndjson): {"tool": "list_events"} the
+// moment Jarvis uses something, which lights up its region, and {"reply": "..."} at the end.
 // With apiUrl empty you get demo replies, so the page works with no backend.
-function done(t,v){reply(t);act('JARVIS','Answered: '+v);setS('STANDBY');if($('sw-hands').classList.contains('on'))setTimeout(listen,1500)}
+function done(t,v){open--;reply(t);act('JARVIS','Answered: '+v);if(!open){setS('STANDBY');if($('sw-hands').classList.contains('on'))setTimeout(listen,1500)}}
+function used(tool){var r=regionOf(tool);setS('EXECUTING');if(r)NET.use(r,3.5);act(r?label(r):'JARVIS','Used '+String(tool).replace(/_/g,' ')+'.')}
+function label(id){var n=document.querySelector('.node[data-open="'+id+'"] b');return n?n.textContent:id.toUpperCase()}
+function link(t){$('plink').textContent=t;$('plink').hidden=!t}
+function lines(r,each){var rd=r.body.getReader(),dec=new TextDecoder(),buf='';
+ return rd.read().then(function step(p){buf+=p.done?dec.decode():dec.decode(p.value,{stream:true});var l=buf.split('\n');buf=p.done?'':l.pop();l.forEach(function(x){if(x.trim())each(JSON.parse(x))});return p.done?null:rd.read().then(step)})}
 function answer(v){
  var cfg=window.JARVIS_CONFIG||{};
- if(!cfg.apiUrl){done('Received: "'+v+'". No backend is set in js/config.js, so this is a demo reply.',v);return}
- var h={'Content-Type':'application/json'};if(cfg.apiToken)h['Authorization']='Bearer '+cfg.apiToken;
+ if(!cfg.apiUrl){setTimeout(function(){done('Received: "'+v+'". No backend is set in js/config.js, so this is a demo reply.',v)},2200);return}
+ var h={'Content-Type':'application/json','Accept':'application/x-ndjson, application/json'};if(cfg.apiToken)h['Authorization']='Bearer '+cfg.apiToken;
  fetch(cfg.apiUrl,{method:'POST',headers:h,body:JSON.stringify({text:v})})
-  .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()})
-  .then(function(d){done(d.reply||'(empty reply)',v)})
-  .catch(function(e){done('I could not reach the backend ('+e.message+').',v)})
+  .then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);
+   if(!/ndjson/.test(r.headers.get('Content-Type')||''))return r.json();
+   var last=null;return lines(r,function(m){if(m.tool)used(m.tool);if('reply' in m)last=m}).then(function(){if(!last)throw new Error('the answer was cut off');return last})})
+  .then(function(d){link('Live');done(d.reply||'(empty reply)',v)})
+  .catch(function(e){link('Offline');done('I could not reach the backend ('+e.message+').',v)})
 }
-inp.addEventListener('input',function(){if(on)return;var b=$('vs').textContent;if(b==='STANDBY'||b==='TYPING')setS(inp.value.trim()?'TYPING':'STANDBY')});
+// The word in the pill: Live when Jarvis's brain answers, Offline when it doesn't, Demo without a backend.
+(function(){var url=(window.JARVIS_CONFIG||{}).apiUrl;if(!url)return;link('');
+ function check(){fetch(url.replace(/chat\/?$/,'health'),{cache:'no-store'}).then(function(r){if(r.ok)link('Live');else if(r.status!==404)link('Offline')}).catch(function(){link('Offline')})}
+ if(/chat\/?$/.test(url)){check();setInterval(check,60000)}
+})();
+inp.addEventListener('input',function(){if(on)return;if(state==='STANDBY'||state==='TYPING')setS(inp.value.trim()?'TYPING':'STANDBY')});
 $('cform').addEventListener('submit',function(e){e.preventDefault();send()});
 document.querySelectorAll('[data-cmd]').forEach(function(b){b.addEventListener('click',function(){via='TYPING';send(b.dataset.cmd)})});
-$('scan').addEventListener('click',function(){add('me','/system scan','YOU · WEB');via='TYPING';setS('THINKING');setTimeout(function(){setS('PLANNING')},700);setTimeout(function(){setS('EXECUTING')},1400);act('LAB','System scan started.');setTimeout(function(){reply('Scan complete. All systems look normal. (Demo)');act('LAB','Scan complete. All normal.');setS('STANDBY')},2500)});
+document.querySelectorAll('[data-fill]').forEach(function(b){b.addEventListener('click',function(){inp.value=b.dataset.fill;inp.focus();setS('TYPING')})});   // you finish the sentence
+$('scan').addEventListener('click',function(){add('me','/system scan','You');via='TYPING';setS('THINKING');setTimeout(function(){setS('PLANNING')},700);setTimeout(function(){setS('EXECUTING');NET.use('systems',2)},1400);act('LAB','System scan started.');setTimeout(function(){reply('Scan complete. All systems look normal. (Demo)');act('LAB','Scan complete. All normal.');setS('STANDBY')},2500)});
 var SR=window.SpeechRecognition||window.webkitSpeechRecognition,rec=null,on=false;
 // Voice input. Errors are shown in the chat so a failed mic never looks like "nothing happened".
 var MICMSG={'not-allowed':'Microphone access is blocked here. If you are viewing this inside Claude, the preview does not allow the mic: open the self-hosted copy on http://localhost:8080 instead. Otherwise click the lock icon in the address bar and allow the microphone.',
@@ -155,115 +187,79 @@ var MICMSG={'not-allowed':'Microphone access is blocked here. If you are viewing
  'audio-capture':'No microphone was found. Check that one is plugged in and selected in your system settings.',
  'network':'The browser could not reach its speech service. Check your internet connection.',
  'no-speech':'I did not hear anything. Tap the mic and try again.'};
-function micFail(code){var t=MICMSG[code]||('Voice input failed ('+code+').');$('vstat').textContent='VOICE: '+code.toUpperCase();add('bot',t,'JARVIS');VW.stopMic();$('mic').classList.remove('rec');wv.classList.remove('live');on=false;setS('STANDBY')}
+function micFail(code){var t=MICMSG[code]||('Voice input failed ('+code+').');$('vstat').textContent='';add('bot',t,'Jarvis');VW.stopMic();$('mic').classList.remove('rec');wv.classList.remove('live');on=false;setS('STANDBY')}
 function listen(){
- if(!SR){micFail('unsupported');add('bot','Voice input needs Chrome, Edge or Safari. Firefox does not support it yet.','JARVIS');return}
+ if(!SR){micFail('unsupported');add('bot','Voice input needs Chrome, Edge or Safari. Firefox does not support it yet.','Jarvis');return}
  if(on){rec.stop();return}
- on=true;$('mic').classList.add('rec');setS('LISTENING');$('vstat').textContent='STARTING MIC…';
+ on=true;$('mic').classList.add('rec');setS('LISTENING');$('vstat').textContent='Starting the mic…';
  var started=false,failed=false;
  rec=new SR();rec.lang='en-CA';rec.interimResults=true;
- rec.onstart=function(){started=true;wv.classList.add('live');VW.mic();$('vstat').textContent='LISTENING… SPEAK NOW'};
- rec.onresult=function(e){VW.heard();var s='';for(var i=0;i<e.results.length;i++)s+=e.results[i][0].transcript;inp.value=s;if(e.results[e.results.length-1].isFinal){$('vstat').textContent='';setTimeout(function(){send()},250)}};
+ rec.onstart=function(){started=true;wv.classList.add('live');VW.mic();$('vstat').textContent='';caption('Go ahead, I\u2019m listening.')};
+ rec.onresult=function(e){VW.heard();var s='';for(var i=0;i<e.results.length;i++)s+=e.results[i][0].transcript;inp.value=s;caption(s,true);if(e.results[e.results.length-1].isFinal){$('vstat').textContent='';setTimeout(function(){send()},250)}};
  rec.onerror=function(e){if(e.error==='aborted')return;failed=true;micFail(e.error)};
- rec.onend=function(){on=false;VW.stopMic();$('mic').classList.remove('rec');wv.classList.remove('live');if(!failed&&$('vs').textContent==='LISTENING')setS('STANDBY');if(/LISTENING|STARTING/.test($('vstat').textContent))$('vstat').textContent=''};
+ rec.onend=function(){on=false;VW.stopMic();$('mic').classList.remove('rec');wv.classList.remove('live');if(!failed&&state==='LISTENING')setS('STANDBY');$('vstat').textContent=''};
  setTimeout(function(){if(on&&!started&&!failed){failed=true;try{rec.abort()}catch(x){}micFail('not-allowed')}},4000);
  try{rec.start()}catch(err){failed=true;micFail('not-allowed')}
 }
 $('mic').addEventListener('click',listen);
-function counts(){var n=document.querySelectorAll('#apl .ap').length;$('np').textContent=n;$('pend').textContent=n+' PENDING';document.querySelector('.nb').textContent=n;$('lde').textContent=n?'WORKING · '+n+' NEED'+(n>1?'':'S')+' YOU':'ALL WORKING';$('ld').textContent=(6-(n?1:0))+'/6';if(!n){$('qmore').textContent='Nothing waiting on you.'}}
+function counts(){var n=document.querySelectorAll('#apl .ap').length,w=document.querySelector('.wait');$('np').textContent=n;$('pend').textContent=n+' PENDING';document.querySelectorAll('.nb').forEach(function(b){b.textContent=n});
+ w.classList.toggle('clear',!n);w.setAttribute('aria-label',n+' waiting on you');$('ld').textContent=(6-(n?1:0))+'/6';if(!n)$('qmore').textContent='Nothing waiting on you.';if(document.querySelector('.mod.on[data-m=approvals]'))$('psub').textContent=n+' waiting on you';NET.waiting(n)}
 function resolve(row,ok){var who=row.querySelector('b').textContent,t=row.querySelector('.t').textContent;row.remove();var r=$('rs-'+who);if(r){r.textContent='WORKING';r.classList.remove('n')}act(who,(ok?'Approved: ':'Denied: ')+t);reply((ok?'Approved: ':'Denied: ')+t+'. (Demo: nothing ran.)');counts()}
 document.querySelectorAll('#apl .ap').forEach(function(r){r.querySelector('.ok').addEventListener('click',function(){resolve(r,true)});r.querySelector('.dn').addEventListener('click',function(){resolve(r,false)})});
-document.querySelectorAll('.sw').forEach(function(s){s.addEventListener('click',function(){s.classList.toggle('on');var o=s.classList.contains('on'),n=s.firstChild.textContent;act('JARVIS',n.charAt(0)+n.slice(1).toLowerCase()+(o?' on.':' off.'));if(s.id==='sw-auto'&&o){document.querySelectorAll('#apl .ap').forEach(function(r){var lvl=r.querySelector('.s i');if(!lvl.classList.contains('h'))resolve(r,true)});reply('Auto-approve is on for low and medium items. High-risk items still wait for you. (Demo)')}})});
-var stopped=false;$('estop').addEventListener('click',function(){stopped=!stopped;document.body.classList.toggle('paused',stopped);this.classList.toggle('off',stopped);this.textContent=stopped?'⏻ RESUME ALL SYSTEMS':'⏻ EMERGENCY STOP';$('sysst').textContent=stopped?'HALTED':'ONLINE';act('JARVIS',stopped?'All modules halted.':'All modules resumed.',stopped);reply(stopped?'All modules halted. (Demo)':'All modules resumed. (Demo)')});
+document.querySelectorAll('.sw').forEach(function(s){s.setAttribute('aria-checked',s.classList.contains('on'));s.addEventListener('click',function(){var o=s.classList.toggle('on');s.setAttribute('aria-checked',o);var n=s.firstChild.textContent;act('JARVIS',n.charAt(0)+n.slice(1).toLowerCase()+(o?' on.':' off.'));if(s.id==='sw-auto'&&o){document.querySelectorAll('#apl .ap').forEach(function(r){var lvl=r.querySelector('.s i');if(!lvl.classList.contains('h'))resolve(r,true)});reply('Auto-approve is on for low and medium items. High-risk items still wait for you. (Demo)')}})});
+$('estop').addEventListener('click',function(){stopped=!stopped;document.body.classList.toggle('paused',stopped);this.classList.toggle('off',stopped);this.textContent=stopped?'Resume everything':'Emergency stop';$('sysst').textContent=stopped?'Halted':'Online';NET.halt(stopped);pill();act('JARVIS',stopped?'All modules halted.':'All modules resumed.',stopped);reply(stopped?'All modules halted. (Demo)':'All modules resumed. (Demo)')});
 $('tctl').addEventListener('click',function(){reply('Manual control is yours. I\'ll wait for your commands. (Demo)');act('JARVIS','Manual control handed to you.')});
-setS('STANDBY');
+setS('STANDBY');counts();
+// ---- PANELS -----------------------------------------------------------------
+// Click a region's label and the network flies to it while its panel opens. Conversation and
+// Control have no region. Escape, the cross, or a click on empty space closes the panel again.
+(function(){
+ var panel=$('panel'),cur=null,from=null,OWN={talk:['CONVERSATION','everything said so far'],control:['CONTROL','switches \u00b7 voice \u00b7 stop']};
+ function fit(){panel.style.bottom=window.innerWidth<900?window.innerHeight-document.querySelector('.talk').getBoundingClientRect().top+10+'px':''}  // phones: it sits on the talk bar
+ function show(id,by){
+  if(id===cur)return hide();
+  var n=document.querySelector('.node[data-open="'+id+'"]');cur=id;from=by;
+  panel.style.setProperty('--c',n?getComputedStyle(n).getPropertyValue('--c').trim():'#a9d2ff');
+  $('ptitle').textContent=n?label(id):OWN[id][0];$('psub').textContent=n?n.querySelector('span').textContent:OWN[id][1];
+  document.querySelectorAll('.mod').forEach(function(m){m.classList.toggle('on',m.dataset.m===id)});
+  document.querySelectorAll('[data-open]').forEach(function(b){b.setAttribute('aria-expanded',b.dataset.open===id)});
+  panel.hidden=false;document.body.classList.add('paneled');fit();$('pbody').scrollTop=id==='talk'?1e6:0;NET.focus(n?id:null);$('ptitle').focus({preventScroll:true})}
+ function hide(){if(!cur)return;cur=null;panel.hidden=true;document.body.classList.remove('paneled');NET.focus(null);
+  document.querySelectorAll('[data-open]').forEach(function(b){b.setAttribute('aria-expanded',false)});if(from){if(from.classList.contains('node'))from.style.visibility='visible';from.focus({preventScroll:true})}}   // an open region's label is hidden, and hidden things can't take the focus
+ document.querySelectorAll('[data-open]').forEach(function(b){b.setAttribute('aria-expanded',false);b.addEventListener('click',function(e){e.stopPropagation();show(b.dataset.open,b)})});
+ $('caption').addEventListener('click',function(){if(!String(window.getSelection()))show('talk',$('history'))});
+ $('pclose').addEventListener('click',hide);NET.onempty=hide;
+ document.addEventListener('keydown',function(e){if(e.key==='Escape')hide()});
+ window.addEventListener('resize',fit);if(window.ResizeObserver)new ResizeObserver(fit).observe(document.querySelector('.talk'));
+})();
 // ---- HOLOGRAPHIC MODE + BOOT SCREEN ------------------------------------------
-// Holographic mode makes panels see-through and glowing, adds scanlines and a
-// slow scan beam, and tilts the side columns toward you; they follow the mouse
-// a little on large screens. The boot screen runs a short startup sequence
-// built from the real state of the page. Both can be switched off in Control.
+// Holographic mode adds fine scanlines and a little colour fringing to the labels. The boot
+// screen runs a short startup sequence built from the real state of the page, and each step
+// grows its region out of the core. Both can be switched off in Control.
 (function(){
  function store(k,v){try{localStorage.setItem(k,v)}catch(e){}}
+ function set(s,on){s.classList.toggle('on',on);s.setAttribute('aria-checked',on)}
  var holo=$('sw-holo'),boot=$('sw-boot');
- holo.classList.toggle('on',document.body.classList.contains('holo'));
- var bootOn=true;try{bootOn=localStorage.getItem('jarvis-boot')!=='off'}catch(e){}boot.classList.toggle('on',bootOn);
+ set(holo,document.body.classList.contains('holo'));
+ var bootOn=true;try{bootOn=localStorage.getItem('jarvis-boot')!=='off'}catch(e){}set(boot,bootOn);
  holo.addEventListener('click',function(){var on=holo.classList.contains('on');document.body.classList.toggle('holo',on);store('jarvis-holo',on?'on':'off')});
  boot.addEventListener('click',function(){store('jarvis-boot',boot.classList.contains('on')?'on':'off')});
- var sh=document.querySelector('.shell');
- document.addEventListener('mousemove',function(e){if(!document.body.classList.contains('holo')||window.innerWidth<1200)return;
-  var x=e.clientX/window.innerWidth-.5,y=e.clientY/window.innerHeight-.5;sh.style.setProperty('--ry',(x*4).toFixed(2)+'deg');sh.style.setProperty('--rx',(-y*3).toFixed(2)+'deg')});
- document.addEventListener('mouseleave',function(){sh.style.setProperty('--ry','0deg');sh.style.setProperty('--rx','0deg')});
 
  var B=$('boot');if(!B||B.hidden)return;
  var log=$('blog'),bar=$('bbar'),pct=$('bpct'),done=$('bdone'),finished=false,timers=[];
  var news=window.NEWS_SNAPSHOT&&window.NEWS_SNAPSHOT.countries?Object.keys(window.NEWS_SNAPSHOT.countries).length:0;
  var zone='UTC';try{zone=Intl.DateTimeFormat().resolvedOptions().timeZone}catch(e){}
  var mods=document.querySelectorAll('.ros').length,pend=document.querySelectorAll('#apl .ap').length;
- var steps=[['Initializing core systems','OK'],['Loading '+mods+' modules','OK'],['Linking Discord and Telegram','OK'],['Calibrating voice and speech','READY'],['Syncing clock: '+zone.replace(/_/g,' '),'OK'],['Opening world news feed: '+news+' countries','OK'],['Checking home lab sensors','OK'],['Approvals waiting',pend+' PENDING',1],['Rendering holographic interface','OK']];
+ // text, result, regions that grow, and 1 for a warning
+ var steps=[['Initializing core systems','OK',[]],['Loading '+mods+' modules','OK',['memory']],['Linking Discord and Telegram','OK',['inbox']],['Calibrating voice and speech','READY',['music']],['Syncing clock: '+zone.replace(/_/g,' '),'OK',['calendar']],['Opening world news feed: '+news+' countries','OK',['world']],['Checking home and lab sensors','OK',['home','systems']],['Approvals waiting',pend+' PENDING',['approvals'],1]];
+ NET.open(null,false);NET.ignite(.08,true);NET.waiting(0);
  function line(t,r,w){var d=document.createElement('div');d.textContent='> '+t+' ';var sp=document.createElement('span');if(w)sp.className='w';sp.textContent='['+r+']';d.appendChild(sp);log.appendChild(d);log.scrollTop=log.scrollHeight}
- function finish(){if(finished)return;finished=true;timers.forEach(clearTimeout);bar.style.width='100%';pct.textContent='100%';
+ function finish(){if(finished)return;finished=true;timers.forEach(clearTimeout);bar.style.width='100%';pct.textContent='100%';NET.ignite(1);NET.open(null,true);counts();
   var h=new Date().getHours();try{h=+new Intl.DateTimeFormat('en-US',{hour:'2-digit',hourCycle:'h23',timeZone:zone}).format(new Date())%24}catch(e){}
-  done.textContent='ALL SYSTEMS ONLINE · GOOD '+(h<12?'MORNING':h<18?'AFTERNOON':'EVENING')+', SIR';
-  timers.push(setTimeout(function(){B.classList.add('out');document.documentElement.classList.remove('booting');setTimeout(function(){B.hidden=true},750);if(window.jvAct)jvAct('JARVIS','Boot sequence complete.')},900))}
- steps.forEach(function(s,i){timers.push(setTimeout(function(){line(s[0],s[1],s[2]);var v=Math.round((i+1)/steps.length*100);bar.style.width=v+'%';pct.textContent=v+'%';if(i===steps.length-1)finish()},240+i*280))});
- function skip(){if(!finished){steps.forEach(function(s){});finish()}}
- B.addEventListener('click',skip);document.addEventListener('keydown',function k(){skip();document.removeEventListener('keydown',k)});
-})();
-// ---- PARTICLE CORE ----------------------------------------------------------
-// A glowing particle sphere drawn on a canvas: a shell of embers and short
-// streaks, a bright swirling centre, orbiting arcs and two HUD bars. It uses
-// the palette colours, spins faster while Jarvis is thinking, pulses while
-// listening, and freezes with the emergency stop. The SVG ring stays as the
-// fallback if the canvas can't run.
-(function(){
- var cv=$('corecv');if(!cv||!cv.getContext)return;var ctx=cv.getContext('2d');if(!ctx)return;
- var box=cv.parentNode;box.classList.add('live');
- var R=Math.random,TAU=Math.PI*2,shell=[],inner=[],arcs=[],i;
- for(i=0;i<2400;i++){var u=R()*2-1,th=R()*TAU,s=Math.sqrt(1-u*u),r=R()<.75?.86+R()*.14:.45+R()*.45;
-  shell.push({x:s*Math.cos(th)*r,y:u*r,z:s*Math.sin(th)*r,st:R()<.38?.04+R()*.14:0,b:.45+R()*.55,tw:R()*TAU})}
- for(i=0;i<420;i++){var a=R()*TAU,rr=Math.pow(R(),1.6)*.36;inner.push({a:a,r:rr,y:(R()-.5)*.22*(1-rr),sp:.6+R()*1.6,b:R()})}
- for(i=0;i<9;i++)arcs.push({tx:(R()-.5)*1.8,tz:(R()-.5)*1.8,r:i<3?.18+R()*.2:.6+R()*.45,s0:R()*TAU,span:.8+R()*2.2,sp:(R()<.5?-1:1)*(i<3?1.2+R():.15+R()*.5),w:i<3?1.4:.8+R()*1.4});
- var col={a:[255,138,61],b:[255,210,176]},cf=0;
- function rgb(v){v=(v||'').trim();if(v[0]!=='#')return null;if(v.length===4)v='#'+v[1]+v[1]+v[2]+v[2]+v[3]+v[3];var n=parseInt(v.slice(1),16);return[n>>16&255,n>>8&255,n&255]}
- function readCol(){var cs=getComputedStyle(document.documentElement);col.a=rgb(cs.getPropertyValue('--a'))||col.a;col.b=rgb(cs.getPropertyValue('--a2'))||col.b}
- function c(k,al){var v=col[k];return'rgba('+v[0]+','+v[1]+','+v[2]+','+al.toFixed(3)+')'}
- var W=0,H=0,dpr=1,rot=0,spd=.25,last=0,t0=performance.now();
- function size(){var r=cv.getBoundingClientRect();dpr=Math.min(window.devicePixelRatio||1,2);if(Math.round(r.width*dpr)!==W){W=cv.width=Math.round(r.width*dpr);H=cv.height=Math.round(r.height*dpr)}}
- var TILT=.38,ct=Math.cos(TILT),stl=Math.sin(TILT);
- function proj(x,y,z,ang,S,cx,cy){var ca=Math.cos(ang),sa=Math.sin(ang),X=x*ca+z*sa,Z=-x*sa+z*ca,Y=y*ct-Z*stl;Z=y*stl+Z*ct;return[cx+X*S,cy+Y*S,Z]}
- function frame(now){
-  requestAnimationFrame(frame);
-  if(document.body.classList.contains('paused')){last=now;return}
-  var dt=Math.min((now-(last||now))/1000,.05);last=now;size();if(!W)return;
-  if(cf++%30===0)readCol();
-  var st=($('vs')&&$('vs').textContent)||'STANDBY',busy=/THINKING|PLANNING|EXECUTING/.test(st),lis=st==='LISTENING',tsec=(now-t0)/1000;
-  spd+=((busy?1.1:lis?.5:.22)-spd)*Math.min(1,dt*2);rot+=spd*dt;
-  var cx=W/2,cy=H/2,S=Math.min(W,H)*.36*(1+.09*(window.JV_LEVEL||0));
-  ctx.globalCompositeOperation='source-over';ctx.clearRect(0,0,W,H);
-  // haze
-  var g=ctx.createRadialGradient(cx,cy,S*.1,cx,cy,S*1.35);g.addColorStop(0,c('a',.3));g.addColorStop(.7,c('a',.08));g.addColorStop(1,c('a',0));ctx.fillStyle=g;ctx.fillRect(0,0,W,H);
-  ctx.globalCompositeOperation='lighter';
-  // outer faint ring
-  ctx.strokeStyle=c('a',.12);ctx.lineWidth=1.2*dpr;ctx.beginPath();ctx.arc(cx,cy,S*1.18,0,TAU);ctx.stroke();
-  // orbiting arcs
-  arcs.forEach(function(a){var s0=a.s0+tsec*a.sp,pts=[];for(var k=0;k<=36;k++){var q=s0+a.span*k/36,x=Math.cos(q)*a.r,y=Math.sin(q)*a.r*Math.cos(a.tx),z=Math.sin(q)*a.r*Math.sin(a.tx);var x2=x*Math.cos(a.tz)-y*Math.sin(a.tz),y2=x*Math.sin(a.tz)+y*Math.cos(a.tz);pts.push(proj(x2,y2,z,rot*.6,S,cx,cy))}
-   ctx.beginPath();pts.forEach(function(p,k){if(k===0)ctx.moveTo(p[0],p[1]);else ctx.lineTo(p[0],p[1])});ctx.lineWidth=a.w*4*dpr;ctx.strokeStyle=c('a',.1);ctx.stroke();ctx.lineWidth=a.w*dpr;ctx.strokeStyle=c('b',.6);ctx.stroke()});
-  // shell embers and streaks
-  for(var j=0,lim=W<520*dpr?1200:shell.length;j<lim;j++){var p=shell[j],P=proj(p.x,p.y,p.z,rot,S,cx,cy),d=(P[2]+1)/2,rr=Math.hypot(P[0]-cx,P[1]-cy)/S,edge=Math.min(1,Math.max(0,(rr-.55)/.4)),al=Math.min(1,(.18+.7*d+.6*edge)*p.b*(.75+.25*Math.sin(tsec*3+p.tw)));
-   if(p.st){var Q=proj(p.x,p.y,p.z,rot+p.st,S,cx,cy);ctx.beginPath();ctx.moveTo(P[0],P[1]);ctx.lineTo(Q[0],Q[1]);ctx.lineWidth=(2.5+2*d)*dpr;ctx.strokeStyle=c('a',al*.18);ctx.stroke();ctx.lineWidth=(.8+d)*dpr;ctx.strokeStyle=c(d>.6||edge>.6?'b':'a',al);ctx.stroke()}
-   else{var z=(1+1.8*d)*dpr;ctx.fillStyle=c('a',al*.2);ctx.fillRect(P[0]-z*1.5,P[1]-z*1.5,z*3,z*3);ctx.fillStyle=c(d>.7||edge>.6?'b':'a',al);ctx.fillRect(P[0]-z/2,P[1]-z/2,z,z)}}
-  // inner swirl
-  for(j=0;j<inner.length;j++){var n=inner[j],an=n.a+tsec*n.sp*(busy?2.2:1),P2=proj(Math.cos(an)*n.r,n.y,Math.sin(an)*n.r,rot*1.4,S,cx,cy),z2=(1+2*n.b)*dpr;ctx.fillStyle=c('b',.35+.5*n.b);ctx.fillRect(P2[0]-z2/2,P2[1]-z2/2,z2,z2)}
-  var g2=ctx.createRadialGradient(cx,cy,0,cx,cy,S*.42);g2.addColorStop(0,c('b',busy?.95:.75));g2.addColorStop(.35,c('a',.3));g2.addColorStop(1,c('a',0));ctx.fillStyle=g2;ctx.beginPath();ctx.arc(cx,cy,S*.42,0,TAU);ctx.fill();
-  // HUD bars
-  ctx.globalCompositeOperation='source-over';ctx.lineWidth=2*dpr;
-  var bx=W*.04,by=H*.06,bw=W*.62;ctx.strokeStyle=c('a',.55);ctx.beginPath();ctx.moveTo(bx,by);ctx.lineTo(bx+bw,by);ctx.stroke();
-  ctx.fillStyle=c('a',.25);ctx.fillRect(bx,by+5*dpr,bw*(.55+.25*Math.sin(tsec*.7)),3*dpr);
-  ctx.fillStyle=c('b',.8);ctx.fillRect(bx+bw-28*dpr,by-7*dpr,20*dpr,5*dpr);
-  ctx.strokeStyle=c('a',.4);ctx.beginPath();ctx.moveTo(0,H*.27);ctx.lineTo(W*.24,H*.27);ctx.stroke();
-  ctx.beginPath();ctx.moveTo(W*.06,H*.2);ctx.lineTo(W*.06,H*.92);ctx.strokeStyle=c('a',.15);ctx.stroke();
- }
- readCol();requestAnimationFrame(frame);
+  done.textContent='All systems online. Good '+(h<12?'morning':h<18?'afternoon':'evening')+', sir.';
+  setTimeout(function(){B.classList.add('out');document.documentElement.classList.remove('booting');setTimeout(function(){B.hidden=true},700);if(window.jvAct)jvAct('JARVIS','Boot sequence complete.')},900)}
+ steps.forEach(function(s,i){timers.push(setTimeout(function(){line(s[0],s[1],s[3]);s[2].forEach(function(r){NET.open(r,true)});var v=Math.round((i+1)/steps.length*100);NET.ignite(.08+.92*v/100);bar.style.width=v+'%';pct.textContent=v+'%';if(i===steps.length-1)finish()},300+i*330))});
+ B.addEventListener('click',finish);document.addEventListener('keydown',function k(){finish();document.removeEventListener('keydown',k)});
 })();
 // ---- GLOBAL NEWS MAP ------------------------------------------------------
 // Every country in WORLD is drawn and hoverable. Countries with headlines are
@@ -294,7 +290,7 @@ setS('STANDBY');
   for(var rep=0;rep<2;rep++)keys.forEach(function(k){var n=d.countries[k],f=el('div','fi');f.dataset.c=k;f.appendChild(el('b',null,W[k].n.toUpperCase()));var sp=el('span');sp.appendChild(headline(n.items[0]));sp.appendChild(el('small',null,n.source));f.appendChild(sp);
    f.addEventListener('mouseenter',function(){hov=true;show(k)});f.addEventListener('mouseleave',function(){hov=false});f.addEventListener('click',function(e){if(e.target.closest('a'))return;hov=true;show(k);setTimeout(function(){hov=false},8000)});sc.appendChild(f)});
   sc.style.animationDuration=Math.max(30,keys.length*5)+'s';
-  var t=d.updated||'';$('nmeta').textContent=keys.length+' COUNTRIES · LOCAL OUTLETS · UPDATED '+t.replace('T',' ').toUpperCase();
+  var t=d.updated||'';$('nmeta').textContent=keys.length+' countries, local outlets, updated '+t.replace('T',' ');
   cur=-1;if(keys.length)show(keys[0]);
  }
  svg.addEventListener('mouseover',function(e){var c=e.target.dataset&&e.target.dataset.c||(e.target.parentNode&&e.target.parentNode.dataset&&e.target.parentNode.dataset.c);if(c){hov=true;show(c)}});

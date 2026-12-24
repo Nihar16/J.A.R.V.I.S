@@ -54,6 +54,14 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _line(self, payload):
+        """One line of a line-by-line answer (application/x-ndjson)."""
+        try:
+            self.wfile.write(json.dumps(payload).encode() + b"\n")
+            self.wfile.flush()
+        except OSError:
+            pass  # the browser tab was closed: let Jarvis finish what he's doing anyway
+
     def _authorized(self):
         if not token:
             return True
@@ -88,14 +96,28 @@ class Handler(SimpleHTTPRequestHandler):
         if not text:
             return self._json(400, {"error": "text is empty"})
         print(f"🌐 You: {text}")
+        # The dashboard asks for lines: {"tool": name} the moment Jarvis uses something, so that part of
+        # the network lights up, then {"reply": text}. Anyone else gets one plain {"reply": text}.
+        live = "application/x-ndjson" in self.headers.get("Accept", "")
+        if live:
+            self.send_response(200)
+            self.send_header("Content-Type", "application/x-ndjson")
+            self.send_header("X-Accel-Buffering", "no")  # nginx (the Docker setup): pass each line on at once
+            self.end_headers()
+
+        def on_tool(name, args):
+            print(f"   🔧 {name}")
+            if live:
+                self._line({"tool": name})  # the name only, never what it was called with
+
         with brain_lock:
             try:
-                reply = brain.chat(text, on_tool=lambda name, args: print(f"   🔧 {name}"))
+                reply = brain.chat(text, on_tool=on_tool)
             except Exception as e:  # one bad turn shouldn't take the server down
                 print(f"(error: {e})")
                 reply = "Sorry, something went wrong with that one."
         print(f"🤖 Jarvis: {reply}")
-        return self._json(200, {"reply": reply})
+        return self._line({"reply": reply}) if live else self._json(200, {"reply": reply})
 
     def log_message(self, fmt, *args):
         if os.getenv("JARVIS_WEB_LOG"):
