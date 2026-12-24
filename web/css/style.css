@@ -163,13 +163,24 @@ p,h1,h2{margin:0}
 .mic{display:grid;place-items:center;width:52px;height:50px;border:2px solid color-mix(in srgb,var(--ice) 55%,transparent);border-radius:12px;background:rgba(5,7,15,.80)}.mic:hover{border-color:var(--ice)}
 .mic.rec{border-color:#ff7ab8;color:#ffc4de;box-shadow:0 0 20px rgba(255,122,184,.7);animation:pulse 1s infinite}
 .btn{height:50px;padding:0 22px;border-radius:12px}
+/* files: a card for each one, above the input until it's sent and in the conversation after that */
+.files{display:flex;flex-wrap:wrap;gap:8px;max-height:106px;overflow-y:auto;margin:10px 0 0;padding:0;list-style:none;scrollbar-width:thin}
+.file{display:flex;align-items:center;gap:9px;width:228px;max-width:100%;height:49px;padding:0 0 0 6px;border:1px solid color-mix(in srgb,var(--ice) 45%,transparent);border-radius:11px;background:rgba(5,7,15,.86);font-size:13px;line-height:1.3;text-align:left}
+.file img,.file i{width:36px;height:36px;flex-shrink:0;border-radius:7px}.file img{object-fit:cover}
+.file i{display:grid;place-items:center;overflow:hidden;background:rgba(169,210,255,.17);font:400 11px/1 var(--pixel);letter-spacing:-.04em}
+.file span{flex:1;min-width:0}.file b,.file small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:400}.file small{font-size:12px;color:var(--muted)}
+.file button{display:grid;place-items:center;width:44px;height:47px;flex-shrink:0;border-radius:10px;color:var(--muted)}.file button:hover{color:#fff;background:rgba(169,210,255,.16)}
+.file.busy img,.file.busy i{animation:pulse .8s infinite}
+.msg .files{max-height:none;margin:0 0 7px}.msg .files:last-child{margin:0}.msg .file{width:210px}
+.msg .file.photo{width:auto;height:auto;padding:0;border:0;background:none}.msg .file.photo img{width:auto;height:auto;max-width:100%;max-height:170px;border-radius:9px}.msg .file.photo span{display:none}
+body.drop::before{content:"Drop your files to show them to Jarvis";position:fixed;inset:14px;z-index:95;display:grid;place-items:center;padding:24px;border:2px dashed var(--ice);border-radius:18px;background:rgba(7,11,30,.80);color:#fff;font:400 22px/1.4 var(--pixel);text-align:center;pointer-events:none}
 #vstat{position:absolute;left:0;right:0;bottom:100%;padding-bottom:8px;text-align:center;font:11px var(--pixel);color:#ffc4de}
 #vstat:empty{display:none}
 
 /* an open panel: the talk bar moves over with the network */
 @media(min-width:900px){.paneled .talk{left:calc((100vw - var(--pw) - 20px)/2);width:min(820px,calc(100vw - var(--pw) - 60px))}}
 /* without js/scene.js the regions are a plain grid */
-.plain .regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;align-content:center;padding:90px 20px 200px}.plain .node{position:static;visibility:visible}
+.plain .regions{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;align-content:center;width:min(860px,100%);margin:0 auto;padding:90px 20px 200px}.plain .node{position:static;transform:none!important;opacity:1!important;visibility:visible!important}
 
 /* ---- BOOT SCREEN ---- the regions grow out of the core behind it */
 #boot{position:fixed;inset:0;z-index:100;display:flex;align-items:flex-end;justify-content:center;padding:0 24px calc(7vh + env(safe-area-inset-bottom));background:linear-gradient(transparent 45%,rgba(5,7,16,.72));font:11px/1.75 var(--pixel);cursor:pointer;transition:opacity .6s}
@@ -181,6 +192,12 @@ p,h1,h2{margin:0}
 .bfoot{display:flex;justify-content:space-between;color:var(--muted)}
 .bdone{min-height:38px;padding-top:12px;text-align:center;font:500 18px var(--voice)}
 .top{transition:opacity .7s .1s}.talk{transition:opacity .7s .1s,left .5s ease,width .5s ease}.booting .top,.booting .talk{opacity:0}.booting .regions{pointer-events:none}.booting .node{pointer-events:none}
+
+/* ---- NOTICE ---- something about the page itself needs repairing (js/app.js) */
+.notice{position:fixed;z-index:110;top:calc(16px + env(safe-area-inset-top));left:50%;width:min(600px,calc(100vw - 24px));max-height:calc(100% - 32px);overflow-y:auto;transform:translateX(-50%);padding:18px 60px 20px 22px;border:2px solid var(--warn);border-radius:10px;background:#0b0f20;box-shadow:0 0 34px rgba(255,180,84,.38)}
+.notice h2{font:400 16.5px/1.4 var(--pixel);color:var(--warn);margin-bottom:8px}.notice p{margin-top:8px}.notice a{color:var(--ice)}
+.notice code{display:block;margin-top:8px;padding:9px 12px;border-radius:7px;background:#000;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;white-space:pre;-webkit-user-select:all;user-select:all}
+.notice button{position:absolute;top:9px;right:9px;display:grid;place-items:center;width:44px;height:44px;border-radius:7px}.notice button:hover{background:rgba(255,180,84,.18)}
 
 /* ---- HOLOGRAPHIC ---- (body.holo) fine scanlines, and lettering that doesn't quite line up */
 body.holo::after{content:"";position:fixed;inset:0;z-index:90;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(150,190,255,.045) 0 1px,transparent 1px 3px)}
@@ -200,7 +217,7 @@ body.holo .pill b{text-shadow:-1px 0 rgba(255,80,90,.5),1px 0 rgba(90,210,255,.5
  .talk{width:calc(100vw - 20px);bottom:calc(10px + env(safe-area-inset-bottom))}
  .caption{gap:12px;min-height:60px;padding:11px 11px 11px 16px;border-radius:17px;-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(100deg,rgba(64,78,122,.86),rgba(80,58,136,.88) 45%,rgba(100,58,116,.88) 65%,rgba(64,78,122,.86))}
  .caption p{font-size:15px;max-height:6em}#history{align-self:center;padding:0 12px}#history svg{display:block}#history span{display:none}.wave{display:none}.wave.live,.wave.speak{display:flex;width:44px}.wave i:nth-child(n+13){display:none}
- .mic{width:50px}.btn{padding:0 17px}
+ .input{gap:7px}.mic{width:44px}.btn{padding:0 15px}.field{padding:0 12px}.file{width:calc(50% - 4px)}.msg .file{width:100%}
 }
 @media(max-width:369px){.pill{gap:8px;padding:0 11px 0 8px}.pill span{display:none}}
 @media(max-height:560px){.caption{min-height:52px;padding-top:8px;padding-bottom:8px}.caption p{max-height:2.8em;font-size:15px}.node span{display:none}}

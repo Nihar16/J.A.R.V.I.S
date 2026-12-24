@@ -1,45 +1,75 @@
 """
 J.A.R.V.I.S. web dashboard server - run it with:
 
-    python webserver.py                     # http://localhost:8000, this computer only
+    python webserver.py                     # opens http://localhost:8000, this computer only
     python webserver.py --host 0.0.0.0      # reachable from other devices on your network
     python webserver.py --brain ollama      # force the local brain
+    python webserver.py --no-browser        # don't open the browser
 
-It serves the dashboard in web/ and answers the dashboard's chat with the same
-brain, tools and memory as jarvis.py. Only Python's standard library is used here,
-on top of the packages jarvis.py already needs.
+It serves the dashboard in web/ and answers the dashboard's chat, and the files you send
+with it, with the same brain, tools and memory as jarvis.py. Only Python's standard library
+is used here, on top of the packages jarvis.py already needs.
 
 Safety: nobody is at a keyboard to approve risky actions (like terminal commands),
-so they are refused, exactly as in --always-on mode. Set JARVIS_WEB_TOKEN to require
-"Authorization: Bearer <token>" on every chat message (put the same value in
-web/js/config.js as apiToken).
+so they are refused, exactly as in --always-on mode. Browsers let any website send
+requests to this computer, so only pages from this computer or your own network may
+talk to Jarvis. Set JARVIS_WEB_TOKEN to require "Authorization: Bearer <token>" on
+every chat message instead (put the same value in web/js/config.js as apiToken).
 """
 
 import argparse
+import base64
 import hmac
+import ipaddress
 import json
 import os
 import sys
 import threading
+import webbrowser
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import urlsplit
 
+import attachments
 import brains
 import tools
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
-MAX_BODY = 16 * 1024  # a chat message, not an upload
+MAX_BODY = attachments.MAX_BYTES * 4 // 3 + 100_000  # files grow by a third on the way here, plus the message
+HOME_NAMES = (".local", ".localhost", ".lan", ".home", ".home.arpa", ".internal", ".localdomain")  # never a website
 
 brain = None
 brain_lock = threading.Lock()  # one conversation, one turn at a time
 token = os.getenv("JARVIS_WEB_TOKEN", "")
 
 
+def at_home(origin):
+    """Whether a page's address (the Origin a browser sends along) is on this computer or your own network."""
+    try:
+        parts = urlsplit(origin)
+        host = parts.hostname or ""
+    except ValueError:
+        return False
+    if parts.scheme not in ("http", "https") or not host:
+        return False
+    try:
+        address = ipaddress.ip_address(host)
+    except ValueError:  # a name
+        return "." not in host or host.endswith(HOME_NAMES)
+    return not (getattr(address, "ipv4_mapped", None) or address).is_global
+
+
 class Handler(SimpleHTTPRequestHandler):
     server_version = "Jarvis"
     sys_version = ""
+    path, headers = "", {}  # until a request has been understood
 
     def end_headers(self):
+        origin = self.headers.get("Origin", "")
+        if self.path.startswith("/api/"):  # a page opened another way, like Live Server, may use this Jarvis too
+            self.send_header("Vary", "Origin")
+            if at_home(origin):
+                self.send_header("Access-Control-Allow-Origin", origin)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
         if self.path.startswith(("/data/", "/js/config.js")):
@@ -68,36 +98,61 @@ class Handler(SimpleHTTPRequestHandler):
         if not token:
             return True
         given = self.headers.get("Authorization", "")
-        return hmac.compare_digest(given, f"Bearer {token}")
+        return hmac.compare_digest(given.encode(), f"Bearer {token}".encode())
+
+    def _refuse(self, status, error, unread=0):
+        """Say no. What the browser is still sending is read first, or it would never see the answer."""
+        while unread > 0:
+            piece = self.rfile.read(min(unread, 65536))
+            if not piece:
+                break
+            unread -= len(piece)
+        return self._json(status, {"error": error})
 
     def do_GET(self):
         if self.path.split("?")[0] == "/api/health":
-            return self._json(200, {"ok": True, "brain": brain.name, "model": brain.model})
+            return self._json(200, {"ok": True, "brain": brain.name, "model": brain.model, "files": attachments.MAX_BYTES})
         return super().do_GET()
+
+    def do_OPTIONS(self):
+        """A page from another address asks first. end_headers adds the yes, if it's one from here."""
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Methods", "GET, POST")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type, Authorization")
+        self.end_headers()
 
     def do_POST(self):
         path = self.path.split("?")[0]
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+        coming = min(length, MAX_BODY)
         if path not in ("/api/chat", "/api/reset"):
-            return self._json(404, {"error": "not found"})
+            return self._refuse(404, "not found", coming)
         if not self._authorized():
-            return self._json(401, {"error": "missing or wrong token"})
+            return self._refuse(401, "missing or wrong token", coming)
+        origin = self.headers.get("Origin")  # browsers always send it with a message; scripts don't
+        if origin is not None and not token and not at_home(origin):
+            return self._refuse(403, "only a page from this computer or your own network may talk to Jarvis. "
+                                     "To use another address, set JARVIS_WEB_TOKEN", coming)
         if path == "/api/reset":
             with brain_lock:
                 brain.reset()
             return self._json(200, {"reply": "Conversation cleared."})
+        if length > MAX_BODY:
+            return self._refuse(413, f"that's too big: files can be {attachments.MAX_BYTES // 1_000_000} MB together", coming)
         try:
-            length = int(self.headers.get("Content-Length", "0"))
-        except ValueError:
-            length = -1
-        if not 0 < length <= MAX_BODY:
-            return self._json(400, {"error": "send a JSON body under 16 KB"})
-        try:
-            text = str(json.loads(self.rfile.read(length)).get("text", "")).strip()
-        except (ValueError, AttributeError):
-            return self._json(400, {"error": "body must be JSON like {\"text\": \"...\"}"})
-        if not text:
+            body = json.loads(self.rfile.read(max(length, 0)))
+            text = str(body.get("text") or "").strip()
+            files = [(attachments.clean_name(f["name"]), base64.b64decode(f["data"], validate=True))
+                     for f in body.get("files") or ()]
+        except (ValueError, AttributeError, KeyError, TypeError):
+            return self._json(400, {"error": 'body must be JSON like {"text": "..."}, and files like '
+                                             '[{"name": "a.pdf", "data": "<base64>"}]'})
+        if not text and not files:
             return self._json(400, {"error": "text is empty"})
-        print(f"🌐 You: {text}")
+        print(f"🌐 You: {text}" + "".join(f" 📎 {name}" for name, _ in files))
         # The dashboard asks for lines: {"tool": name} the moment Jarvis uses something, so that part of
         # the network lights up, then {"reply": text}. Anyone else gets one plain {"reply": text}.
         live = "application/x-ndjson" in self.headers.get("Accept", "")
@@ -112,18 +167,39 @@ class Handler(SimpleHTTPRequestHandler):
             if live:
                 self._line({"tool": name})  # the name only, never what it was called with
 
-        with brain_lock:
-            try:
-                reply = brain.chat(text, on_tool=on_tool)
-            except Exception as e:  # one bad turn shouldn't take the server down
-                print(f"(error: {e})")
-                reply = "Sorry, something went wrong with that one."
+        try:
+            readable, problems = attachments.read_all(files)
+            with brain_lock:
+                try:
+                    problems += brain.attach(readable)
+                    if files and not brain.files:  # nothing to look at
+                        reply = "\n".join(problems)
+                    else:
+                        reply = brain.chat(text or "What's in {} Answer briefly.".format(
+                            "this file?" if len(brain.files) == 1 else "these files?"), on_tool=on_tool)
+                        reply = "\n".join([*problems, reply])
+                finally:
+                    brain.attach([])  # a turn that failed mustn't leave its files for the next message
+        except Exception as e:  # one bad turn shouldn't take the server down
+            print(f"(error: {e})")
+            reply = "Sorry, something went wrong with that one."
         print(f"🤖 Jarvis: {reply}")
         return self._line({"reply": reply}) if live else self._json(200, {"reply": reply})
 
     def log_message(self, fmt, *args):
         if os.getenv("JARVIS_WEB_LOG"):
             super().log_message(fmt, *args)
+
+
+class Server(ThreadingHTTPServer):
+    # On Windows this setting lets two servers share a port, and an old one you forgot keeps answering
+    allow_reuse_address = os.name != "nt"
+
+
+def open_browser(address):
+    """Show the dashboard, if there's a screen here to show it on."""
+    if sys.platform in ("win32", "darwin") or os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY"):
+        threading.Thread(target=webbrowser.open, args=(address,), daemon=True).start()
 
 
 def main():
@@ -134,25 +210,35 @@ def main():
     parser.add_argument("--port", type=int, default=int(os.getenv("JARVIS_WEB_PORT", "8000")))
     parser.add_argument("--brain", choices=["auto", "claude", "ollama"],
                         default=os.getenv("JARVIS_BRAIN", "auto"))
+    parser.add_argument("--no-browser", action="store_true", help="don't open the dashboard in your browser")
     args = parser.parse_args()
 
     if hasattr(sys.stdout, "reconfigure"):
-        sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+        sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 
     tools.keyboard = False  # no one can type "y" in a browser tab, so risky actions are refused
     tools.notify = lambda msg: print(f"🔔 {msg}")
     brain = brains.make_brain(args.brain)
 
-    server = ThreadingHTTPServer((args.host, args.port), partial(Handler, directory=WEB_DIR))
+    try:
+        server = Server((args.host, args.port), partial(Handler, directory=WEB_DIR))
+    except OSError as e:
+        sys.exit(f"Port {args.port} is already in use, probably by another Jarvis. Stop that one first (Ctrl+C in its "
+                 f"window), or use another port: python webserver.py --port {args.port + 1}\n({e})")
     shown = "localhost" if args.host in ("127.0.0.1", "0.0.0.0") else args.host
+    address = f"http://{shown}:{server.server_port}"
     print(f"J.A.R.V.I.S. web dashboard - brain: {brain.name} ({brain.model})")
-    print(f"Open http://{shown}:{args.port}")
+    print(f"Open {address}  (this window has to stay open; Ctrl+C stops Jarvis)")
     if args.host == "0.0.0.0" and not token:
         print("⚠️  Reachable from your network with no token. Set JARVIS_WEB_TOKEN to lock the chat.")
+    if args.host in ("127.0.0.1", "localhost") and not args.no_browser:
+        open_browser(address)
     try:
         server.serve_forever()
     except KeyboardInterrupt:
         print("\nGoodbye.")
+    finally:
+        server.server_close()
 
 
 if __name__ == "__main__":

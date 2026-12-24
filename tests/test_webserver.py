@@ -1,8 +1,10 @@
 """The web dashboard's server, and that the page's parts still fit together."""
 
+import base64
 import http.client
 import json
 import re
+import socket
 import threading
 from functools import partial
 from http.server import ThreadingHTTPServer
@@ -10,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+import attachments
 import brains  # noqa: F401  (registers every tool)
 import tools
 import webserver
@@ -19,14 +22,21 @@ WEB = Path(webserver.WEB_DIR)
 
 class FakeBrain:
     name, model = "fake", "test"
+    files = ()
 
     def __init__(self):
         self.asked = []
+        self.looked_at = []  # the files that came with each question
         self.carry_on = threading.Event()  # lets a test look at what has arrived before the answer is ready
         self.carry_on.set()
 
+    def attach(self, files):
+        self.files = list(files)
+        return []
+
     def chat(self, text, on_text=None, on_tool=None):
         self.asked.append(text)
+        self.looked_at.append(self.files)
         on_tool("list_events", {"days": 1})
         self.carry_on.wait(5)
         on_tool("check_email", {"query": "from:bank"})
@@ -39,16 +49,30 @@ def site(monkeypatch):
     monkeypatch.setattr(webserver, "brain", FakeBrain())
     monkeypatch.setattr(webserver, "token", "")
     server = ThreadingHTTPServer(("127.0.0.1", 0), partial(webserver.Handler, directory=str(WEB)))
-    threading.Thread(target=server.serve_forever, daemon=True).start()
+    threading.Thread(target=server.serve_forever, args=(.01,), daemon=True).start()
     yield server.server_address
     server.shutdown()
     server.server_close()
 
 
-def ask(address, text="what's on?", **headers):
+def request(address, method, path, body=None, **headers):
     connection = http.client.HTTPConnection(*address, timeout=10)
-    connection.request("POST", "/api/chat", json.dumps({"text": text}), {k.replace("_", "-"): v for k, v in headers.items()})
+    connection.request(method, path, body, {k.replace("_", "-"): v for k, v in headers.items()})
     return connection.getresponse()
+
+
+def ask(address, text="what's on?", files=None, **headers):
+    """files: [(name, bytes)]"""
+    body = {"text": text}
+    if files is not None:
+        body["files"] = [{"name": name, "data": base64.b64encode(data).decode()} for name, data in files]
+    return request(address, "POST", "/api/chat", json.dumps(body), **headers)
+
+
+def reply_to(address, *args, **kwargs):
+    response = ask(address, *args, **kwargs)
+    assert response.status == 200
+    return json.loads(response.read())["reply"]
 
 
 LINES = {"Accept": "application/x-ndjson, application/json"}
@@ -94,12 +118,145 @@ def test_the_token_is_checked_either_way(site, monkeypatch):
     assert ask(site, Authorization="Bearer secret", **LINES).status == 200
 
 
-@pytest.mark.parametrize("path, rule", [("/", "no-cache"), ("/css/style.css?v=2", "no-cache"), ("/js/app.js?v=2", "no-cache"), ("/js/config.js", "no-store")])
+@pytest.mark.parametrize("path, rule", [("/", "no-cache"), ("/css/style.css?v=3", "no-cache"), ("/js/app.js?v=3", "no-cache"), ("/js/config.js", "no-store")])
 def test_an_update_never_mixes_with_files_the_browser_saved(site, path, rule):
     connection = http.client.HTTPConnection(*site, timeout=10)
     connection.request("GET", path)
     response = connection.getresponse()
     assert response.status == 200 and response.getheader("Cache-Control") == rule and len(response.read()) > 200
+
+
+# ---------------------------------------------------------------- files
+
+PHOTO = b"\xff\xd8\xff\xe0 not really a jpeg"
+
+
+def test_files_go_to_the_brain_with_their_message(site):
+    assert reply_to(site, "is this my plant?", [("plant.jpg", PHOTO), ("notes.txt", "water it on Mondays".encode())]) == "Nothing today, sir."
+    assert webserver.brain.asked == ["is this my plant?"]
+    photo, notes = webserver.brain.looked_at[0]
+    assert (photo.kind, photo.name, photo.data) == ("image/jpeg", "plant.jpg", PHOTO)
+    assert (notes.kind, notes.name, notes.data) == ("text/plain", "notes.txt", b"water it on Mondays")
+    reply_to(site, "thanks")
+    assert webserver.brain.looked_at[1] == []  # sent once
+
+
+def test_files_can_come_without_a_question(site):
+    reply_to(site, "", [("a.txt", b"one")])
+    reply_to(site, "  ", [("a.txt", b"one"), ("b.txt", b"two")])
+    assert webserver.brain.asked == ["What's in this file? Answer briefly.", "What's in these files? Answer briefly."]
+    assert ask(site, "").status == 400 and ask(site, "", []).status == 400
+
+
+def test_a_file_jarvis_cant_read_gets_a_reason(site):
+    alone = reply_to(site, "what's this?", [("setup.exe", bytes(range(32)) * 40)])
+    assert "can't read setup.exe" in alone and webserver.brain.asked == []  # nothing to look at: no need to ask
+    both = reply_to(site, "what's this?", [("setup.exe", bytes(range(32)) * 40), ("a.txt", b"one")])
+    assert both.startswith("I can't read setup.exe") and both.endswith("Nothing today, sir.")
+    assert [f.name for f in webserver.brain.looked_at[0]] == ["a.txt"]
+
+
+def test_a_brain_can_turn_a_file_down(site, monkeypatch):
+    monkeypatch.setattr(webserver.brain, "attach", lambda files: ["Not that one."] if files else [])
+    assert reply_to(site, "what's this?", [("scan.pdf", b"%PDF-1.7")]) == "Not that one."
+    assert webserver.brain.asked == []
+
+
+def test_too_much_at_once_is_refused(site, monkeypatch):
+    assert "10 files at a time" in reply_to(site, "hi", [(f"{i}.txt", b"one") for i in range(11)])
+    monkeypatch.setattr(attachments, "MAX_BYTES", 10)
+    assert "too big" in reply_to(site, "hi", [("a.txt", b"123456"), ("b.txt", b"123456")])
+    monkeypatch.setattr(webserver, "MAX_BODY", 100)
+    assert ask(site, "hi " * 100).status == 413
+    assert webserver.brain.asked == []
+
+
+def test_a_failed_turn_leaves_no_files_behind(site, monkeypatch):
+    monkeypatch.setattr(webserver.brain, "chat", lambda *a, **k: 1 / 0)
+    assert "something went wrong" in reply_to(site, "hi", [("a.txt", b"one")])
+    assert webserver.brain.files == []
+
+
+@pytest.mark.parametrize("body", ["nonsense", "[]", '{"text": "hi", "files": [{"name": "a.txt", "data": "***"}]}',
+                                  '{"text": "hi", "files": [{"name": "a.txt"}]}', '{"text": "hi", "files": ["a.txt"]}',
+                                  '{"text": "hi", "files": 3}'])
+def test_a_garbled_message_is_refused(site, body):
+    assert request(site, "POST", "/api/chat", body).status == 400 and webserver.brain.asked == []
+
+
+# ---------------------------------------------------------------- where the page may be
+
+HOME = ["http://localhost:5500", "http://127.0.0.1:5500", "http://[::1]:8000", "http://192.168.1.20:8080", "http://10.0.0.4", "http://100.101.102.103:8000",
+        "http://homeserver:8080", "http://jarvis.local", "https://jarvis.home.arpa", "http://jarvis.lan:8000"]
+AWAY = ["https://example.com", "http://203.0.113.9.nip.io", "http://93.184.216.34", "http://localhost.example.com", "http://[2606:2800:220:1::1]", "http://[::ffff:5db8:d822]",
+        "null", "file://", "chrome-extension://abcdefgh", "http://", "nonsense", "http://[broken"]
+
+
+@pytest.mark.parametrize("origin", HOME)
+def test_the_page_can_be_opened_from_anywhere_at_home(site, origin):
+    """For example with Live Server, on another port than Jarvis."""
+    asked = request(site, "OPTIONS", "/api/chat", Origin=origin, Access_Control_Request_Method="POST", Access_Control_Request_Headers="content-type")
+    assert asked.status == 204 and asked.getheader("Access-Control-Allow-Origin") == origin
+    allowed = asked.getheader("Access-Control-Allow-Headers").lower()
+    assert "content-type" in allowed and "authorization" in allowed and "POST" in asked.getheader("Access-Control-Allow-Methods")
+    for response in (ask(site, Origin=origin), request(site, "GET", "/api/health", Origin=origin)):
+        assert response.status == 200 and response.getheader("Access-Control-Allow-Origin") == origin and "Origin" in response.getheader("Vary")
+
+
+@pytest.mark.parametrize("origin", AWAY)
+def test_other_websites_cant_talk_to_jarvis(site, origin, monkeypatch):
+    """A browser sends any website's request to localhost, so Jarvis has to be the one who says no."""
+    assert request(site, "OPTIONS", "/api/chat", Origin=origin).getheader("Access-Control-Allow-Origin") is None
+    assert request(site, "GET", "/api/health", Origin=origin).getheader("Access-Control-Allow-Origin") is None
+    response = ask(site, Origin=origin, Host="localhost:8000")
+    assert response.status == 403 and response.getheader("Access-Control-Allow-Origin") is None
+    assert request(site, "POST", "/api/reset", Origin=origin).status == 403
+    assert webserver.brain.asked == []
+    monkeypatch.setattr(webserver, "token", "secret")  # with a token, the token decides: a proxy with a real domain name works
+    assert ask(site, Origin=origin).status == 401 and ask(site, Origin=origin, Authorization="Bearer secret").status == 200
+
+
+def test_garbage_gets_a_plain_no(site, capsys):
+    """For example https:// typed instead of http://."""
+    with socket.create_connection(site, timeout=10) as s:
+        s.sendall(b"\x16\x03\x01\x02\x00\x01 garbage\r\n\r\n")
+        assert b"400" in s.recv(1000)
+    assert "Traceback" not in capsys.readouterr().err
+
+
+def test_health_says_what_jarvis_can_take(site):
+    health = json.loads(request(site, "GET", "/api/health").read())
+    assert health == {"ok": True, "brain": "fake", "model": "test", "files": attachments.MAX_BYTES}
+
+
+# ---------------------------------------------------------------- starting it
+
+def start(monkeypatch, *args, screen=True):
+    """Run main() without staying in it. Returns the addresses it opened in the browser."""
+    opened, shown = [], threading.Event()
+    monkeypatch.setattr(webserver.sys, "argv", ["webserver.py", "--brain", "ollama", *args])
+    monkeypatch.setattr(webserver.sys, "platform", "win32" if screen else "linux")
+    monkeypatch.delenv("DISPLAY", raising=False)
+    monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
+    monkeypatch.setattr(webserver.webbrowser, "open", lambda address: (opened.append(address), shown.set()))
+    monkeypatch.setattr(webserver.Server, "serve_forever", lambda self: shown.wait(.5))
+    webserver.main()
+    return opened
+
+
+def test_starting_it_opens_the_dashboard(monkeypatch, capsys):
+    opened = start(monkeypatch, "--port", "0")
+    assert len(opened) == 1 and re.fullmatch(r"http://localhost:\d+", opened[0]) and opened[0] in capsys.readouterr().out
+    assert start(monkeypatch, "--port", "0", "--no-browser") == []
+    assert start(monkeypatch, "--port", "0", "--host", "0.0.0.0") == []  # a home server: nobody is looking at its screen
+    assert start(monkeypatch, "--port", "0", screen=False) == []
+
+
+def test_a_second_jarvis_on_the_same_port_says_so(site, monkeypatch):
+    """After an update it's easy to start a new one while the old one still runs."""
+    with pytest.raises(SystemExit) as stopped:
+        start(monkeypatch, "--port", str(site[1]))
+    assert f"Port {site[1]} is already in use" in str(stopped.value) and "Ctrl+C" in str(stopped.value)
 
 
 # ---------------------------------------------------------------- the page
@@ -130,6 +287,20 @@ def test_every_region_has_a_label_a_place_and_a_panel():
     assert set(region_tools()) <= set(regions)
     panels = re.findall(r'class="mod" data-m="(\w+)"', page)
     assert set(re.findall(r'data-open="(\w+)"', page)) == set(panels) and len(panels) == len(set(panels))
+
+
+def test_the_page_is_there_only_once():
+    """A Git conflict settled by keeping both sides leaves two pages in one file: half of it stops working."""
+    page = read("index.html")
+    ids = re.findall(r'\sid="([^"]+)"', re.sub(r"<!--.*?-->", "", page, flags=re.S))
+    assert len(ids) == len(set(ids)) and len(ids) > 60
+    assert page.count("<body") == page.count("</html>") == 1 and "<<<<<<<" not in page and ">>>>>>>" not in page
+
+
+def test_the_page_and_nginx_take_files_as_big_as_jarvis_does():
+    assert f"MAX_BYTES={attachments.MAX_BYTES // 1_000_000}e6" in read("js/app.js") and f"MAX_FILES={attachments.MAX_FILES}" in read("js/app.js")
+    api = re.search(r"location /api/ \{(.*?)\}", read("nginx.conf"), re.S).group(1)
+    assert int(re.search(r"client_max_body_size (\d+)m;", api).group(1)) * 1024 * 1024 >= webserver.MAX_BODY >= attachments.MAX_BYTES * 4 / 3
 
 
 def test_everything_the_page_loads_is_there_and_in_the_docker_image():
