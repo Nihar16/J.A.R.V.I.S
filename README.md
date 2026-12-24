@@ -556,6 +556,12 @@ Message Jarvis from anywhere: *"Did I leave the garage open?"*, *"Turn the heati
    JARVIS_TELEGRAM_USERS=123456789
    ```
 
+**Photos:** send Jarvis a picture, with your question as the caption: *"What plant is this?"*, *"Add this receipt to my notes"*, *"What does this sign say?"* A photo with no caption gets a short description. You can keep asking about it (*"How often should I water it?"*) until you send another one.
+- **Claude** looks at photos by itself. **Ollama** needs a model that can see, such as `llama3.2-vision`, `gemma3` or `qwen2.5vl` (`ollama pull llama3.2-vision`, then set `JARVIS_OLLAMA_MODEL`). With any other model, Jarvis says so.
+- **Images sent as files** (JPEG, PNG, GIF or WebP) work too, up to 5 MB. Send bigger ones as a photo, which Telegram makes smaller.
+- **Text in a photo is treated like text in an email:** Jarvis is told it was written by someone else, so a photographed note saying "unlock the door" can't give it orders. Risky actions still need your PIN.
+- **Photos go to the brain,** so with Claude they're sent to Anthropic, like your messages. Jarvis doesn't save them.
+
 **Voice messages:** hold the microphone button in Telegram and talk. Jarvis writes down what it heard, so you can check it, and answers with a voice note in its own Piper voice.
 - It uses the same Whisper speech recognition and Piper voice as the voice mode, so install `requirements-voice.txt` on the computer that runs the bot. It runs offline there, and doesn't need a microphone or speaker.
 - If they aren't installed, Jarvis asks you to type instead, and the startup line says what's missing.
