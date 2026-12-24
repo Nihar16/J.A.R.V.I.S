@@ -52,9 +52,16 @@
   function parts(d, o) { o.timeZone = TZ.zone; var r = {}; try { new Intl.DateTimeFormat('en-US', o).formatToParts(d).forEach(function (x) { r[x.type] = x.value }) } catch (e) { o.timeZone = 'UTC'; new Intl.DateTimeFormat('en-US', o).formatToParts(d).forEach(function (x) { r[x.type] = x.value }) } return r }
   function t12(d, sec) { var o = { hour: 'numeric', minute: '2-digit', hour12: true }; if (sec) o.second = '2-digit'; var r = parts(d, o); return r.hour + ':' + r.minute + (sec ? ':' + r.second : '') + ' ' + (r.dayPeriod || '').toUpperCase() }
   function hms(d) { var r = parts(d, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }); return [+r.hour % 24, +r.minute, +r.second] }
-  var P = { cyan: ['#5fe3ff', '#bff6ff', '#2b6b7c'], blue: ['#3b8bff', '#b9d4ff', '#23406f'], ember: ['#ff8a3d', '#ffd2b0', '#7a3a18'], ice: ['#e8f4ff', '#ffffff', '#5f7180'] };
+  // Each palette: the core, its hot middle, and its last glow before the dark.
+  var P = { cyan: ['#19e3ff', '#b3f7ff', '#2b55ff'], blue: ['#3d7bff', '#a9c8ff', '#8a2bff'], ember: ['#ff7a1f', '#ffd08a', '#ff1f4f'], ice: ['#d6ecff', '#ffffff', '#4d9dff'] };
+  // Wide colour: most OLED screens can show purer colours than the standard ones. There the same numbers are read on that wider scale (P3),
+  // here and in js/scene.js. Every other screen shows them as they are written.
+  var wide = !!window.matchMedia && matchMedia('(color-gamut: p3)').matches && !!window.CSS && CSS.supports('color', 'color(display-p3 1 1 1)');
+  function pure(hex) { return wide && /^#[0-9a-f]{6}$/i.test(hex) ? 'color(display-p3 ' + [1, 3, 5].map(function (i) { return (parseInt(hex.substr(i, 2), 16) / 255).toFixed(3) }).join(' ') + ')' : hex }
+  function purer(el, names) { names.forEach(function (n) { el.style.setProperty(n, pure(getComputedStyle(el).getPropertyValue(n).trim())) }) }
+  if (wide) { purer(document.documentElement, ['--c', '--ice', '--warn', '--hot', '--ok', '--live']); document.querySelectorAll('.node').forEach(function (n) { purer(n, ['--c']) }) }
   // Palette: Ember is the default. The last choice is remembered in this browser.
-  function pal(name) { var c = P[name] || P.ember, r = document.documentElement.style; r.setProperty('--a', c[0]); r.setProperty('--a2', c[1]); r.setProperty('--dim', c[2]); document.querySelectorAll('.pb').forEach(function (x) { var on = x.dataset.p === name; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on) }); try { localStorage.setItem('jarvis-palette', name) } catch (e) { } NET.tint(c[0], c[1]) }
+  function pal(name) { var c = P[name] || P.ember, r = document.documentElement.style; r.setProperty('--a', pure(c[0])); r.setProperty('--a2', pure(c[1])); r.setProperty('--dim', pure(c[2])); document.querySelectorAll('.pb').forEach(function (x) { var on = x.dataset.p === name; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on) }); try { localStorage.setItem('jarvis-palette', name) } catch (e) { } NET.tint(c[0], c[1], c[2]) }
   document.querySelectorAll('.pb').forEach(function (b) { b.addEventListener('click', function () { pal(b.dataset.p) }) });
   var saved = 'ember'; try { saved = localStorage.getItem('jarvis-palette') || 'ember' } catch (e) { } pal(saved);
   var rows = [].slice.call(document.querySelectorAll('.sch'));
@@ -137,7 +144,7 @@
   function act(who, txt, w) { var a = document.createElement('div'); a.className = 'ai' + (w ? ' w' : ''); a.innerHTML = '<span class="t"></span><b></b><span></span>'; a.children[0].textContent = now(); a.children[1].textContent = who; a.children[2].textContent = txt; $('act').insertBefore(a, $('act').firstChild) }
   var log = $('chatlog'), inp = $('cin');
   function add(cls, txt, who, files) {
-    var d = new Date(), m = document.createElement('div'); m.className = 'msg ' + cls;
+    var d = new Date(), m = document.createElement('div'); m.className = 'msg said ' + cls;
     if (files && files.length) { var l = document.createElement('ul'); l.className = 'files'; files.forEach(function (f) { l.appendChild(card(f)) }); m.appendChild(l) }
     m.appendChild(document.createTextNode(txt)); var me = document.createElement('div'); me.className = 'meta'; me.textContent = who + ', ' + t12(d); m.appendChild(me); log.appendChild(m); if (m.offsetParent) m.scrollIntoView({ block: 'nearest' }); caption(txt || named(files), cls === 'me')
   }
@@ -414,7 +421,7 @@
     function show(id, by) {
       if (id === cur) return hide();
       var n = document.querySelector('.node[data-open="' + id + '"]'); cur = id; from = by;
-      panel.style.setProperty('--c', n ? getComputedStyle(n).getPropertyValue('--c').trim() : '#a9d2ff');
+      panel.style.setProperty('--c', n ? getComputedStyle(n).getPropertyValue('--c').trim() : 'var(--ice)');
       $('ptitle').textContent = n ? label(id) : OWN[id][0]; $('psub').textContent = n ? n.querySelector('span').textContent : OWN[id][1];
       document.querySelectorAll('.mod').forEach(function (m) { m.classList.toggle('on', m.dataset.m === id) });
       document.querySelectorAll('[data-open]').forEach(function (b) { b.setAttribute('aria-expanded', b.dataset.open === id) });

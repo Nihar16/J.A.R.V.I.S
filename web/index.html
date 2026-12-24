@@ -8,11 +8,11 @@
      <title>J.A.R.V.I.S UI</title>
      <link rel="preload" href="fonts/departure-mono.woff2" as="font" type="font/woff2" crossorigin>
      <link rel="preload" href="fonts/lexend.woff2" as="font" type="font/woff2" crossorigin>
-     <!-- ?v=5: so a browser that saved an earlier dashboard doesn't use its old styles and scripts here -->
-     <link rel="stylesheet" href="css/style.css?v=5">
+     <!-- ?v=6: so a browser that saved an earlier dashboard doesn't use its old styles and scripts here -->
+     <link rel="stylesheet" href="css/style.css?v=6">
      <link rel="manifest" href="manifest.json">
      <link rel="icon" href="icon.svg" type="image/svg+xml">
-     <meta name="theme-color" content="#070d24">
+     <meta name="theme-color" content="#000000">
      <meta name="mobile-web-app-capable" content="yes">
      <meta name="apple-mobile-web-app-capable" content="yes">
      <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -56,21 +56,21 @@
      <!-- One region per thing Jarvis can do. data-open is the panel it opens; --c is its colour, here and in the network.
      js/scene.js (PLACE) says where each one floats; js/app.js (REGION_TOOLS) says which of Jarvis's tools light it up. -->
      <nav class="regions" aria-label="What Jarvis can do">
-          <button type="button" class="node" data-open="memory" style="--c:#8ff0e0"><b>MEMORY</b><span>notes ·
+          <button type="button" class="node" data-open="memory" style="--c:#2ff5dc"><b>MEMORY</b><span>notes ·
                     lists</span></button>
-          <button type="button" class="node" data-open="home" style="--c:#ffc94d"><b>SMART HOME</b><span>lights ·
+          <button type="button" class="node" data-open="home" style="--c:#ffc21a"><b>SMART HOME</b><span>lights ·
                     locks</span></button>
-          <button type="button" class="node" data-open="music" style="--c:#e86bff"><b>MUSIC</b><span>speakers ·
+          <button type="button" class="node" data-open="music" style="--c:#f04dff"><b>MUSIC</b><span>speakers ·
                     rooms</span></button>
-          <button type="button" class="node" data-open="inbox" style="--c:#7dff5a"><b>INBOX</b><span>mail ·
+          <button type="button" class="node" data-open="inbox" style="--c:#4dff5e"><b>INBOX</b><span>mail ·
                     messages</span></button>
-          <button type="button" class="node" data-open="calendar" style="--c:#ff8a2a"><b>CALENDAR</b><span>events ·
+          <button type="button" class="node" data-open="calendar" style="--c:#ff7a1a"><b>CALENDAR</b><span>events ·
                     reminders</span></button>
-          <button type="button" class="node" data-open="systems" style="--c:#4db4ff"><b>SYSTEMS</b><span>servers ·
+          <button type="button" class="node" data-open="systems" style="--c:#2fa0ff"><b>SYSTEMS</b><span>servers ·
                     usage</span></button>
-          <button type="button" class="node" data-open="world" style="--c:#9a86ff"><b>WORLD</b><span>news ·
+          <button type="button" class="node" data-open="world" style="--c:#8f6bff"><b>WORLD</b><span>news ·
                     weather</span></button>
-          <button type="button" class="node" data-open="approvals" style="--c:#ff4d78"><b>APPROVALS</b><span><i
+          <button type="button" class="node" data-open="approvals" style="--c:#ff2f62"><b>APPROVALS</b><span><i
                          class="nb">3</i> waiting on you</span></button>
      </nav>
 
@@ -448,8 +448,8 @@
 
      <script src="js/config.js"></script>
      <script src="js/data.js"></script>
-     <script src="js/scene.js?v=5"></script>
-     <script src="js/app.js?v=5"></script>
+     <script src="js/scene.js?v=6"></script>
+     <script src="js/app.js?v=6"></script>
 </body>
 
 </html>

@@ -121,12 +121,13 @@ Approvals, the system scan, emergency stop and take control are still demo actio
 
 ## The network
 
-- **Regions** are the `<button class="node">` labels in `index.html`. Each has its panel (`data-open`) and its colour (`--c`).
+- **Regions** are the `<button class="node">` labels in `index.html`. Each has its panel (`data-open`) and its colour (`--c`, written as `#rrggbb`).
 - **Where a region floats** is `PLACE` at the top of `js/scene.js`: its angle, distance and depth.
 - **What lights it up** is `REGION_TOOLS` at the top of `js/app.js`: the names of Jarvis's tools for each region. When you add a tool to Jarvis, add its name there. The tests remind you if you forget.
 - **The pink satellites** are the things waiting for your OK, one for each.
 - **Slow computers** get a simpler picture by themselves: when frames take too long, the page first draws fewer pixels, then drops the glow. A browser without WebGL2 gets a flat version of the same network.
-- **Less movement or less see-through:** the page follows your system's "reduce motion", "reduce transparency" and "more contrast" settings.
+- **Made for OLED screens:** a pixel is either off or it is light. Boxes are filled with `--box` (`#000`), glows end in real black, and there are no greys: tint with a colour instead. On a screen with wide colour (P3), the page reads the same colour numbers on that wider scale by itself, so you write each colour once.
+- **Less movement:** the page follows your system's "reduce motion" setting. "Reduce transparency" and "more contrast" used to make the boxes solid black; now they always are.
 
 ## World news
 
@@ -162,5 +163,5 @@ Once it is served over `https://` (or `localhost`), Chrome and Edge show an inst
 - **Schedule:** each row's `data-h` is the hour (6.5 means 06:30). The next-run countdown is worked out from these.
 - **Approvals:** each `<div class="ap">` is one item. The `<b>` name must match a roster status `id="rs-NAME"` so approving updates the roster. Add `class="h"` to the risk tag for high risk; auto-approve leaves those for you.
 - **World news:** comes from `data/news.json` when the news container runs, otherwise from the snapshot in `js/data.js`.
-- **Core colour:** Ember is the default. Colour sets are in the `P` object at the top of `js/app.js`, and the page remembers the last one picked in each browser. To change the default, edit the `--a`, `--a2` and `--dim` values in `:root` at the top of `css/style.css` and the `ember` fallbacks in `pal()`.
+- **Core colour:** Ember is the default. Colour sets are in the `P` object at the top of `js/app.js`: the core, its hot middle and its last glow before the dark. The page remembers the last one picked in each browser. To change the default, edit the `--a`, `--a2` and `--dim` values in `:root` at the top of `css/style.css` and the `ember` fallbacks in `pal()`.
 - **Quick questions:** each `<button class="ask">` in a panel sends its `data-cmd` to Jarvis, or puts its `data-fill` in the text box for you to finish.
