@@ -1,230 +1,453 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>J.A.R.V.I.S UI</title>
-<link rel="preload" href="fonts/departure-mono.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="fonts/lexend.woff2" as="font" type="font/woff2" crossorigin>
-<!-- ?v=3: so a browser that saved an earlier dashboard doesn't use its old styles and scripts here -->
-<link rel="stylesheet" href="css/style.css?v=3">
-<link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<meta name="theme-color" content="#070d24">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+     <meta charset="utf-8">
+     <meta name="viewport"
+          content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+     <title>J.A.R.V.I.S UI</title>
+     <link rel="preload" href="fonts/departure-mono.woff2" as="font" type="font/woff2" crossorigin>
+     <link rel="preload" href="fonts/lexend.woff2" as="font" type="font/woff2" crossorigin>
+     <!-- ?v=3: so a browser that saved an earlier dashboard doesn't use its old styles and scripts here -->
+     <link rel="stylesheet" href="css/style.css?v=3">
+     <link rel="manifest" href="manifest.json">
+     <link rel="icon" href="icon.svg" type="image/svg+xml">
+     <meta name="theme-color" content="#070d24">
+     <meta name="mobile-web-app-capable" content="yes">
+     <meta name="apple-mobile-web-app-capable" content="yes">
+     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 </head>
+
 <body>
-<!-- The network behind everything, drawn by js/scene.js -->
-<canvas id="net" aria-hidden="true"></canvas>
+     <!-- The network behind everything, drawn by js/scene.js -->
+     <canvas id="net" aria-hidden="true"></canvas>
 
-<!-- Boot screen: shown on every load and refresh (turn off in Control > Boot screen). The regions grow out of the core as it runs. Click or press any key to skip. -->
-<div id="boot" hidden aria-label="Jarvis is starting">
-<div class="bwrap">
-<h1>J.A.R.V.I.S</h1>
-<div class="blog" id="blog"></div>
-<div class="bbar"><i id="bbar"></i></div>
-<div class="bfoot"><span id="bpct">0%</span><span>Click or press any key to skip</span></div>
-<div class="bdone" id="bdone"></div>
-</div>
-</div>
-<script data-keep>(function(){var off=false;try{off=localStorage.getItem('jarvis-startup')==='off'}catch(e){}if(!off){document.getElementById('boot').hidden=false;document.documentElement.classList.add('booting')}var h=true;try{h=localStorage.getItem('jarvis-holo')!=='off'}catch(e){}if(h)document.body.classList.add('holo')})();</script>
+     <!-- Boot screen: shown on every load and refresh (turn off in Control > Boot screen). The regions grow out of the core as it runs. Click or press any key to skip. -->
+     <div id="boot" hidden aria-label="Jarvis is starting">
+          <div class="bwrap">
+               <h1>J.A.R.V.I.S</h1>
+               <div class="blog" id="blog"></div>
+               <div class="bbar"><i id="bbar"></i></div>
+               <div class="bfoot"><span id="bpct">0%</span><span>Click or press any key to skip</span></div>
+               <div class="bdone" id="bdone"></div>
+          </div>
+     </div>
+     <script
+          data-keep>(function () { var off = false; try { off = localStorage.getItem('jarvis-startup') === 'off' } catch (e) { } if (!off) { document.getElementById('boot').hidden = false; document.documentElement.classList.add('booting') } var h = true; try { h = localStorage.getItem('jarvis-holo') !== 'off' } catch (e) { } if (h) document.body.classList.add('holo') })();</script>
 
-<header class="top">
-<p class="mark">J.A.R.V.I.S</p>
-<!-- What Jarvis is doing, whether his brain is reachable, and the time -->
-<div class="pill"><i class="lamp"></i><b id="pstate">Standing by</b><span id="plink">Demo</span><time id="clk">8:55 AM</time></div>
-<div class="tools">
-<button type="button" class="tool wait" data-open="approvals"><b class="nb">3</b><span> waiting on you</span></button>
-<button type="button" class="tool" data-open="control" aria-label="Control"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg><span>Control</span></button>
-</div>
-</header>
+     <header class="top">
+          <p class="mark">J.A.R.V.I.S</p>
+          <!-- What Jarvis is doing, whether his brain is reachable, and the time -->
+          <div class="pill"><i class="lamp"></i><b id="pstate">Standing by</b><span id="plink">Demo</span><time
+                    id="clk">8:55 AM</time></div>
+          <div class="tools">
+               <button type="button" class="tool wait" data-open="approvals"><b class="nb">3</b><span> waiting on
+                         you</span></button>
+               <button type="button" class="tool" data-open="control" aria-label="Control"><svg width="18" height="18"
+                         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                         <path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
+                         <circle cx="16" cy="7" r="2" />
+                         <circle cx="8" cy="17" r="2" />
+                    </svg><span>Control</span></button>
+          </div>
+     </header>
 
-<!-- One region per thing Jarvis can do. data-open is the panel it opens; --c is its colour, here and in the network.
+     <!-- One region per thing Jarvis can do. data-open is the panel it opens; --c is its colour, here and in the network.
      js/scene.js (PLACE) says where each one floats; js/app.js (REGION_TOOLS) says which of Jarvis's tools light it up. -->
-<nav class="regions" aria-label="What Jarvis can do">
-<button type="button" class="node" data-open="memory" style="--c:#8ff0e0"><b>MEMORY</b><span>notes · lists</span></button>
-<button type="button" class="node" data-open="home" style="--c:#ffc94d"><b>SMART HOME</b><span>lights · locks</span></button>
-<button type="button" class="node" data-open="music" style="--c:#e86bff"><b>MUSIC</b><span>speakers · rooms</span></button>
-<button type="button" class="node" data-open="inbox" style="--c:#7dff5a"><b>INBOX</b><span>mail · messages</span></button>
-<button type="button" class="node" data-open="calendar" style="--c:#ff8a2a"><b>CALENDAR</b><span>events · reminders</span></button>
-<button type="button" class="node" data-open="systems" style="--c:#4db4ff"><b>SYSTEMS</b><span>servers · usage</span></button>
-<button type="button" class="node" data-open="world" style="--c:#9a86ff"><b>WORLD</b><span>news · weather</span></button>
-<button type="button" class="node" data-open="approvals" style="--c:#ff4d78"><b>APPROVALS</b><span><i class="nb">3</i> waiting on you</span></button>
-</nav>
+     <nav class="regions" aria-label="What Jarvis can do">
+          <button type="button" class="node" data-open="memory" style="--c:#8ff0e0"><b>MEMORY</b><span>notes ·
+                    lists</span></button>
+          <button type="button" class="node" data-open="home" style="--c:#ffc94d"><b>SMART HOME</b><span>lights ·
+                    locks</span></button>
+          <button type="button" class="node" data-open="music" style="--c:#e86bff"><b>MUSIC</b><span>speakers ·
+                    rooms</span></button>
+          <button type="button" class="node" data-open="inbox" style="--c:#7dff5a"><b>INBOX</b><span>mail ·
+                    messages</span></button>
+          <button type="button" class="node" data-open="calendar" style="--c:#ff8a2a"><b>CALENDAR</b><span>events ·
+                    reminders</span></button>
+          <button type="button" class="node" data-open="systems" style="--c:#4db4ff"><b>SYSTEMS</b><span>servers ·
+                    usage</span></button>
+          <button type="button" class="node" data-open="world" style="--c:#9a86ff"><b>WORLD</b><span>news ·
+                    weather</span></button>
+          <button type="button" class="node" data-open="approvals" style="--c:#ff4d78"><b>APPROVALS</b><span><i
+                         class="nb">3</i> waiting on you</span></button>
+     </nav>
 
-<!-- The panel a region opens into. Only the .mod whose data-m matches is shown. -->
-<aside class="panel" id="panel" hidden aria-labelledby="ptitle">
-<div class="phead"><div><h2 id="ptitle" tabindex="-1">Calendar</h2><p id="psub">events · reminders</p></div><button type="button" id="pclose" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
-<div class="pbody" id="pbody">
+     <!-- The panel a region opens into. Only the .mod whose data-m matches is shown. -->
+     <aside class="panel" id="panel" hidden aria-labelledby="ptitle">
+          <div class="phead">
+               <div>
+                    <h2 id="ptitle" tabindex="-1">Calendar</h2>
+                    <p id="psub">events · reminders</p>
+               </div><button type="button" id="pclose" aria-label="Close"><svg width="18" height="18"
+                         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                         <path d="M5 5l14 14M19 5L5 19" />
+                    </svg></button>
+          </div>
+          <div class="pbody" id="pbody">
 
-<section class="mod" data-m="calendar">
-<div class="asks"><button type="button" class="ask" data-cmd="What's on my calendar today?">What's on today?</button><button type="button" class="ask" data-cmd="What reminders do I have?">What reminders do I have?</button><button type="button" class="ask" data-fill="Remind me to ">Remind me to…</button><button type="button" class="ask" data-fill="Add to my calendar: ">Add an event…</button></div>
-<!-- SAMPLE DATA · Schedule: each row has data-h = hour of day (6.5 = 06:30). The countdown and highlight are computed in js/app.js from these. -->
-<div class="card"><div class="hd">Today<span class="tg" id="dte">Sun 20 Dec 2026 PST</span></div><div class="bd">
-<p class="next"><span id="nxn">Job alert scan</span> in <b id="cd">—</b></p>
-<div class="sch" data-h="6.5"><span class="t">6:30 AM</span><span>Morning brief</span><span class="o">Brief</span></div>
-<div class="sch" data-h="9"><span class="t">9:00 AM</span><span>Job alert scan</span><span class="o">Scout</span></div>
-<div class="sch" data-h="12"><span class="t">12:00 PM</span><span>World news refresh</span><span class="o">News</span></div>
-<div class="sch" data-h="14"><span class="t">2:00 PM</span><span>AppSec lab session</span><span class="o">Lab</span></div>
-<div class="sch" data-h="18"><span class="t">6:00 PM</span><span>French practice</span><span class="o">Tutor</span></div>
-<div class="sch" data-h="23"><span class="t">11:00 PM</span><span>Home lab backup</span><span class="o">Lab</span></div>
-<p class="hint">Scout checks new SOC and AppSec roles every morning.</p>
-</div></div>
-<p class="sample">Sample schedule. Asking Jarvis above uses your real calendar.</p>
-</section>
+               <section class="mod" data-m="calendar">
+                    <div class="asks"><button type="button" class="ask" data-cmd="What's on my calendar today?">What's
+                              on today?</button><button type="button" class="ask"
+                              data-cmd="What reminders do I have?">What reminders do I have?</button><button
+                              type="button" class="ask" data-fill="Remind me to ">Remind me to…</button><button
+                              type="button" class="ask" data-fill="Add to my calendar: ">Add an event…</button></div>
+                    <!-- SAMPLE DATA · Schedule: each row has data-h = hour of day (6.5 = 06:30). The countdown and highlight are computed in js/app.js from these. -->
+                    <div class="card">
+                         <div class="hd">Today<span class="tg" id="dte">Sun 20 Dec 2026 PST</span></div>
+                         <div class="bd">
+                              <p class="next"><span id="nxn">Job alert scan</span> in <b id="cd">—</b></p>
+                              <div class="sch" data-h="6.5"><span class="t">6:30 AM</span><span>Morning
+                                        brief</span><span class="o">Brief</span></div>
+                              <div class="sch" data-h="9"><span class="t">9:00 AM</span><span>Job alert scan</span><span
+                                        class="o">Scout</span></div>
+                              <div class="sch" data-h="12"><span class="t">12:00 PM</span><span>World news
+                                        refresh</span><span class="o">News</span></div>
+                              <div class="sch" data-h="14"><span class="t">2:00 PM</span><span>AppSec lab
+                                        session</span><span class="o">Lab</span></div>
+                              <div class="sch" data-h="18"><span class="t">6:00 PM</span><span>French
+                                        practice</span><span class="o">Tutor</span></div>
+                              <div class="sch" data-h="23"><span class="t">11:00 PM</span><span>Home lab
+                                        backup</span><span class="o">Lab</span></div>
+                              <p class="hint">Scout checks new SOC and AppSec roles every morning.</p>
+                         </div>
+                    </div>
+                    <p class="sample">Sample schedule. Asking Jarvis above uses your real calendar.</p>
+               </section>
 
-<section class="mod" data-m="inbox">
-<div class="asks"><button type="button" class="ask" data-cmd="Do I have any unread email?">Any unread email?</button><button type="button" class="ask" data-cmd="Summarize my latest emails">Summarize my latest emails</button><button type="button" class="ask" data-fill="Draft an email to ">Draft an email to…</button></div>
-<!-- SAMPLE DATA · Connected devices: static list. Add or remove <div class="dev"> rows. -->
-<div class="card"><div class="hd">Connected<span class="tg">6 online</span></div><div class="bd">
-<div class="dev">Discord<span class="gd"></span></div><div class="dev">Telegram<span class="gd"></span></div><div class="dev">Gmail<span class="gd"></span></div><div class="dev">Google Drive<span class="gd"></span></div><div class="dev">Proxmox home lab<span class="gd"></span></div><div class="dev">GitHub<span class="gd"></span></div>
-</div></div>
-<p class="sample">Sample list, not linked to your accounts yet.</p>
-</section>
+               <section class="mod" data-m="inbox">
+                    <div class="asks"><button type="button" class="ask" data-cmd="Do I have any unread email?">Any
+                              unread email?</button><button type="button" class="ask"
+                              data-cmd="Summarize my latest emails">Summarize my latest emails</button><button
+                              type="button" class="ask" data-fill="Draft an email to ">Draft an email to…</button></div>
+                    <!-- SAMPLE DATA · Connected devices: static list. Add or remove <div class="dev"> rows. -->
+                    <div class="card">
+                         <div class="hd">Connected<span class="tg">6 online</span></div>
+                         <div class="bd">
+                              <div class="dev">Discord<span class="gd"></span></div>
+                              <div class="dev">Telegram<span class="gd"></span></div>
+                              <div class="dev">Gmail<span class="gd"></span></div>
+                              <div class="dev">Google Drive<span class="gd"></span></div>
+                              <div class="dev">Proxmox home lab<span class="gd"></span></div>
+                              <div class="dev">GitHub<span class="gd"></span></div>
+                         </div>
+                    </div>
+                    <p class="sample">Sample list, not linked to your accounts yet.</p>
+               </section>
 
-<section class="mod" data-m="home">
-<div class="asks"><button type="button" class="ask" data-cmd="What's on in the house right now?">What's on right now?</button><button type="button" class="ask" data-cmd="Turn off all the lights">Turn off all the lights</button><button type="button" class="ask" data-cmd="Is the garage door closed?">Is the garage closed?</button><button type="button" class="ask" data-cmd="Is the front door locked?">Is the front door locked?</button><button type="button" class="ask" data-cmd="Movie time">Movie time</button><button type="button" class="ask" data-fill="Tell everyone ">Tell everyone…</button></div>
-<p class="hint">Unlocking a door or opening the garage always needs your OK first. That can't be given in the browser, so Jarvis refuses those here.</p>
-</section>
+               <section class="mod" data-m="home">
+                    <div class="asks"><button type="button" class="ask"
+                              data-cmd="What's on in the house right now?">What's on right now?</button><button
+                              type="button" class="ask" data-cmd="Turn off all the lights">Turn off all the
+                              lights</button><button type="button" class="ask" data-cmd="Is the garage door closed?">Is
+                              the garage closed?</button><button type="button" class="ask"
+                              data-cmd="Is the front door locked?">Is the front door locked?</button><button
+                              type="button" class="ask" data-cmd="Movie time">Movie time</button><button type="button"
+                              class="ask" data-fill="Tell everyone ">Tell everyone…</button></div>
+                    <p class="hint">Unlocking a door or opening the garage always needs your OK first. That can't be
+                         given in the browser, so Jarvis refuses those here.</p>
+               </section>
 
-<section class="mod" data-m="music">
-<div class="asks"><button type="button" class="ask" data-cmd="What's playing?">What's playing?</button><button type="button" class="ask" data-cmd="Play some jazz">Play some jazz</button><button type="button" class="ask" data-cmd="Pause the music">Pause</button><button type="button" class="ask" data-cmd="Next song">Next song</button><button type="button" class="ask" data-cmd="Turn the music down a little">Quieter</button><button type="button" class="ask" data-cmd="Follow me with the music">Follow me around the house</button></div>
-<p class="hint">Say a room to choose the speaker, for example "play some jazz in the kitchen".</p>
-</section>
+               <section class="mod" data-m="music">
+                    <div class="asks"><button type="button" class="ask" data-cmd="What's playing?">What's
+                              playing?</button><button type="button" class="ask" data-cmd="Play some jazz">Play some
+                              jazz</button><button type="button" class="ask"
+                              data-cmd="Pause the music">Pause</button><button type="button" class="ask"
+                              data-cmd="Next song">Next song</button><button type="button" class="ask"
+                              data-cmd="Turn the music down a little">Quieter</button><button type="button" class="ask"
+                              data-cmd="Follow me with the music">Follow me around the house</button></div>
+                    <p class="hint">Say a room to choose the speaker, for example "play some jazz in the kitchen".</p>
+               </section>
 
-<section class="mod" data-m="memory">
-<div class="asks"><button type="button" class="ask" data-cmd="What do you remember about me?">What do you remember about me?</button><button type="button" class="ask" data-cmd="What's on the shopping list?">What's on the shopping list?</button><button type="button" class="ask" data-cmd="Read my notes">Read my notes</button><button type="button" class="ask" data-fill="Add to the shopping list: ">Add to the shopping list…</button><button type="button" class="ask" data-fill="Take a note: ">Take a note…</button></div>
-<!-- SAMPLE DATA · Activity log: sample rows. New rows are added by act() in js/app.js. -->
-<div class="card"><div class="hd">Activity<span class="tg"><span class="gd live"></span>Live</span></div><div class="bd act" id="act">
-<div class="ai"><span class="t">8:41:12 AM</span><b>NEWS</b><span>Pulled 10 world headlines.</span></div>
-<div class="ai w"><span class="t">8:38:05 AM</span><b>LAB</b><span>Disk at 87%. Waiting on you.</span></div>
-<div class="ai"><span class="t">8:33:40 AM</span><b>SCOUT</b><span>Found 2 SOC roles in Vancouver.</span></div>
-<div class="ai"><span class="t">8:31:02 AM</span><b>BRIEF</b><span>Morning brief delivered.</span></div>
-<div class="ai"><span class="t">7:00:00 AM</span><b>JARVIS</b><span>Daily jobs started.</span></div>
-</div></div>
-<p class="sample">The first five rows are samples. New ones are what happens on this page.</p>
-</section>
+               <section class="mod" data-m="memory">
+                    <div class="asks"><button type="button" class="ask" data-cmd="What do you remember about me?">What
+                              do you remember about me?</button><button type="button" class="ask"
+                              data-cmd="What's on the shopping list?">What's on the shopping list?</button><button
+                              type="button" class="ask" data-cmd="Read my notes">Read my notes</button><button
+                              type="button" class="ask" data-fill="Add to the shopping list: ">Add to the shopping
+                              list…</button><button type="button" class="ask" data-fill="Take a note: ">Take a
+                              note…</button></div>
+                    <!-- SAMPLE DATA · Activity log: sample rows. New rows are added by act() in js/app.js. -->
+                    <div class="card">
+                         <div class="hd">Activity<span class="tg"><span class="gd live"></span>Live</span></div>
+                         <div class="bd act" id="act">
+                              <div class="ai"><span class="t">8:41:12 AM</span><b>NEWS</b><span>Pulled 10 world
+                                        headlines.</span></div>
+                              <div class="ai w"><span class="t">8:38:05 AM</span><b>LAB</b><span>Disk at 87%. Waiting on
+                                        you.</span></div>
+                              <div class="ai"><span class="t">8:33:40 AM</span><b>SCOUT</b><span>Found 2 SOC roles in
+                                        Vancouver.</span></div>
+                              <div class="ai"><span class="t">8:31:02 AM</span><b>BRIEF</b><span>Morning brief
+                                        delivered.</span></div>
+                              <div class="ai"><span class="t">7:00:00 AM</span><b>JARVIS</b><span>Daily jobs
+                                        started.</span></div>
+                         </div>
+                    </div>
+                    <p class="sample">The first five rows are samples. New ones are what happens on this page.</p>
+               </section>
 
-<section class="mod" data-m="world">
-<div class="asks"><button type="button" class="ask" data-cmd="Give me my morning briefing">Give me my briefing</button><button type="button" class="ask" data-cmd="What's the weather like today?">What's the weather like?</button><button type="button" class="ask" data-fill="Look up ">Look something up…</button></div>
-<!-- SAMPLE DATA · World news: headlines as of Dec 20 2026 (source nationsmap.com). The list is written twice so the scroll loops; keep both copies the same. -->
-<div class="card"><div class="hd">World news<span class="tg">Local sources</span></div><div class="bd">
-<!-- Map: every country is a dot group built from js/data.js (WORLD). Hover any country for its headlines.
+               <section class="mod" data-m="world">
+                    <div class="asks"><button type="button" class="ask" data-cmd="Give me my morning briefing">Give me
+                              my briefing</button><button type="button" class="ask"
+                              data-cmd="What's the weather like today?">What's the weather like?</button><button
+                              type="button" class="ask" data-fill="Look up ">Look something up…</button></div>
+                    <!-- SAMPLE DATA · World news: headlines as of Dec 20 2026 (source nationsmap.com). The list is written twice so the scroll loops; keep both copies the same. -->
+                    <div class="card">
+                         <div class="hd">World news<span class="tg">Local sources</span></div>
+                         <div class="bd">
+                              <!-- Map: every country is a dot group built from js/data.js (WORLD). Hover any country for its headlines.
      Headlines come from data/news.json (written by the news worker) or the built-in snapshot (NEWS_SNAPSHOT). -->
-<div class="wmap"><svg id="wsvg" viewBox="0 -1 144 57" preserveAspectRatio="xMidYMid meet"></svg>
-<div class="wtip"><b id="wtc">WORLD</b><span id="wts"></span></div><div class="wlist" id="wlist">Hover any country to see its local headlines.</div></div>
-<div class="feed"><div class="scroll" id="nscroll"></div></div>
-<p class="meta" id="nmeta"></p>
-</div></div>
-</section>
+                              <div class="wmap"><svg id="wsvg" viewBox="0 -1 144 57"
+                                        preserveAspectRatio="xMidYMid meet"></svg>
+                                   <div class="wtip"><b id="wtc">WORLD</b><span id="wts"></span></div>
+                                   <div class="wlist" id="wlist">Hover any country to see its local headlines.</div>
+                              </div>
+                              <div class="feed">
+                                   <div class="scroll" id="nscroll"></div>
+                              </div>
+                              <p class="meta" id="nmeta"></p>
+                         </div>
+                    </div>
+               </section>
 
-<section class="mod" data-m="systems">
-<div class="asks"><button type="button" class="ask" data-cmd="How's this computer doing?">How's this computer doing?</button><button type="button" class="ask" id="scan">System scan</button></div>
-<!-- SAMPLE DATA · System resources: demo values move on their own. In the self-hosted setup the stats agent writes data/stats.json and this panel shows real numbers. -->
-<div class="card"><div class="hd">Resources<span class="tg" id="rsrc">Demo</span></div><div class="bd">
-<div class="res" data-r="cpu"><div class="lr"><span><b>CPU</b> <i class="rd" id="rd-cpu">8 cores</i></span><span class="rv" id="rv-cpu">--</span></div><div class="rbar" id="rb-cpu"><i></i></div><svg class="spark" viewBox="0 0 40 20" preserveAspectRatio="none"><polyline id="rp-cpu" points=""/></svg></div>
-<div class="res" data-r="ram"><div class="lr"><span><b>Memory</b> <i class="rd" id="rd-ram">of 32 GB</i></span><span class="rv" id="rv-ram">--</span></div><div class="rbar" id="rb-ram"><i></i></div><svg class="spark" viewBox="0 0 40 20" preserveAspectRatio="none"><polyline id="rp-ram" points=""/></svg></div>
-<div class="res" data-r="disk"><div class="lr"><span><b>Storage</b> <i class="rd" id="rd-disk">of 1 TB</i></span><span class="rv" id="rv-disk">--</span></div><div class="rbar" id="rb-disk"><i></i></div><svg class="spark" viewBox="0 0 40 20" preserveAspectRatio="none"><polyline id="rp-disk" points=""/></svg></div>
-<div class="res" data-r="net"><div class="lr"><span><b>Network</b> <i class="rd" id="rd-net">down / up</i></span><span class="rv" id="rv-net">--</span></div><div class="rbar" id="rb-net"><i></i></div><svg class="spark" viewBox="0 0 40 20" preserveAspectRatio="none"><polyline id="rp-net" points=""/></svg></div>
-<div class="res" data-r="gpu"><div class="lr"><span><b>GPU</b> <i class="rd" id="rd-gpu"></i></span><span class="rv" id="rv-gpu">--</span></div><div class="rbar" id="rb-gpu"><i></i></div><svg class="spark" viewBox="0 0 40 20" preserveAspectRatio="none"><polyline id="rp-gpu" points=""/></svg></div>
-</div></div>
-<!-- SAMPLE DATA · Usage limits: sample percentages. Replace the numbers and the --v width of each bar. -->
-<div class="card"><div class="hd">Usage limits<span class="tg">OK</span></div><div class="bd">
-<div class="lr"><span><b>Claude</b> daily</span><span><em>62%</em> resets in 2h 13m</span></div><div class="bar" style="--v:62%"></div>
-<div class="lr"><span><b>Local</b> home lab</span><span><em>31%</em> GPU load</span></div><div class="bar" style="--v:31%"></div>
-<div class="lr"><span><b>Proxmox</b> memory</span><span><em>58%</em> of 64 GB</span></div><div class="bar" style="--v:58%"></div>
-</div></div>
-<!-- SAMPLE DATA · System pulse: sample stats (messages per hour, context, queue, success rate). -->
-<div class="card"><div class="hd">Pulse<span class="tg w">Watch the context</span></div><div class="bd">
-<div class="pulse"><b id="mph">24</b><span>messages an hour</span><svg viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 22 L60 22 L70 18 L78 26 L90 4 L100 36 L108 20 L130 20 L140 16 L150 22 L200 22"/></svg></div>
-<div class="lr"><span>Jarvis's context window</span><span class="w">71%</span></div><div class="bar" style="--v:71%"></div>
-<div class="lr"><span>Queue</span><span>4 jobs</span></div><div class="bar" style="--v:30%"></div>
-<div class="lr"><span>Success rate</span><span>97%</span></div><div class="bar" style="--v:97%"></div>
-<div class="lr"><span>1 retry</span><span>3 s average reply</span><span>12 handoffs</span></div>
-</div></div>
-<p class="sample">Usage and pulse are sample values. Resources are real when the tag says Live.</p>
-</section>
+               <section class="mod" data-m="systems">
+                    <div class="asks"><button type="button" class="ask" data-cmd="How's this computer doing?">How's this
+                              computer doing?</button><button type="button" class="ask" id="scan">System scan</button>
+                    </div>
+                    <!-- SAMPLE DATA · System resources: demo values move on their own. In the self-hosted setup the stats agent writes data/stats.json and this panel shows real numbers. -->
+                    <div class="card">
+                         <div class="hd">Resources<span class="tg" id="rsrc">Demo</span></div>
+                         <div class="bd">
+                              <div class="res" data-r="cpu">
+                                   <div class="lr"><span><b>CPU</b> <i class="rd" id="rd-cpu">8 cores</i></span><span
+                                             class="rv" id="rv-cpu">--</span></div>
+                                   <div class="rbar" id="rb-cpu"><i></i></div><svg class="spark" viewBox="0 0 40 20"
+                                        preserveAspectRatio="none">
+                                        <polyline id="rp-cpu" points="" />
+                                   </svg>
+                              </div>
+                              <div class="res" data-r="ram">
+                                   <div class="lr"><span><b>Memory</b> <i class="rd" id="rd-ram">of 32
+                                                  GB</i></span><span class="rv" id="rv-ram">--</span></div>
+                                   <div class="rbar" id="rb-ram"><i></i></div><svg class="spark" viewBox="0 0 40 20"
+                                        preserveAspectRatio="none">
+                                        <polyline id="rp-ram" points="" />
+                                   </svg>
+                              </div>
+                              <div class="res" data-r="disk">
+                                   <div class="lr"><span><b>Storage</b> <i class="rd" id="rd-disk">of 1
+                                                  TB</i></span><span class="rv" id="rv-disk">--</span></div>
+                                   <div class="rbar" id="rb-disk"><i></i></div><svg class="spark" viewBox="0 0 40 20"
+                                        preserveAspectRatio="none">
+                                        <polyline id="rp-disk" points="" />
+                                   </svg>
+                              </div>
+                              <div class="res" data-r="net">
+                                   <div class="lr"><span><b>Network</b> <i class="rd" id="rd-net">down /
+                                                  up</i></span><span class="rv" id="rv-net">--</span></div>
+                                   <div class="rbar" id="rb-net"><i></i></div><svg class="spark" viewBox="0 0 40 20"
+                                        preserveAspectRatio="none">
+                                        <polyline id="rp-net" points="" />
+                                   </svg>
+                              </div>
+                              <div class="res" data-r="gpu">
+                                   <div class="lr"><span><b>GPU</b> <i class="rd" id="rd-gpu"></i></span><span
+                                             class="rv" id="rv-gpu">--</span></div>
+                                   <div class="rbar" id="rb-gpu"><i></i></div><svg class="spark" viewBox="0 0 40 20"
+                                        preserveAspectRatio="none">
+                                        <polyline id="rp-gpu" points="" />
+                                   </svg>
+                              </div>
+                         </div>
+                    </div>
+                    <!-- SAMPLE DATA · Usage limits: sample percentages. Replace the numbers and the --v width of each bar. -->
+                    <div class="card">
+                         <div class="hd">Usage limits<span class="tg">OK</span></div>
+                         <div class="bd">
+                              <div class="lr"><span><b>Claude</b> daily</span><span><em>62%</em> resets in 2h 13m</span>
+                              </div>
+                              <div class="bar" style="--v:62%"></div>
+                              <div class="lr"><span><b>Local</b> home lab</span><span><em>31%</em> GPU load</span></div>
+                              <div class="bar" style="--v:31%"></div>
+                              <div class="lr"><span><b>Proxmox</b> memory</span><span><em>58%</em> of 64 GB</span></div>
+                              <div class="bar" style="--v:58%"></div>
+                         </div>
+                    </div>
+                    <!-- SAMPLE DATA · System pulse: sample stats (messages per hour, context, queue, success rate). -->
+                    <div class="card">
+                         <div class="hd">Pulse<span class="tg w">Watch the context</span></div>
+                         <div class="bd">
+                              <div class="pulse"><b id="mph">24</b><span>messages an hour</span><svg
+                                        viewBox="0 0 200 40" preserveAspectRatio="none" aria-hidden="true">
+                                        <path
+                                             d="M0 22 L60 22 L70 18 L78 26 L90 4 L100 36 L108 20 L130 20 L140 16 L150 22 L200 22" />
+                                   </svg></div>
+                              <div class="lr"><span>Jarvis's context window</span><span class="w">71%</span></div>
+                              <div class="bar" style="--v:71%"></div>
+                              <div class="lr"><span>Queue</span><span>4 jobs</span></div>
+                              <div class="bar" style="--v:30%"></div>
+                              <div class="lr"><span>Success rate</span><span>97%</span></div>
+                              <div class="bar" style="--v:97%"></div>
+                              <div class="lr"><span>1 retry</span><span>3 s average reply</span><span>12 handoffs</span>
+                              </div>
+                         </div>
+                    </div>
+                    <p class="sample">Usage and pulse are sample values. Resources are real when the tag says Live.</p>
+               </section>
 
-<section class="mod" data-m="approvals">
-<!-- SAMPLE DATA · Approvals: each <div class="ap"> is one item. <b> = module name (must match an id="rs-NAME" in the roster), <i> = risk (class "h" = high). Approve/Deny are wired in js/app.js (resolve()). -->
-<div class="card"><div class="hd">Waiting on you<span class="tg w" id="pend">3 PENDING</span></div><div class="bd" id="apl">
-<div class="ap"><b>SCOUT</b><div><div class="t">Save 2 new SOC roles to shortlist</div><div class="s"><i>LOW</i>Save, waited 9m</div></div><button type="button" class="dn">Deny</button><button type="button" class="ok">Approve</button></div>
-<div class="ap"><b>COMMS</b><div><div class="t">Post weekly update to Discord</div><div class="s"><i>MEDIUM</i>Send, waited 14m</div></div><button type="button" class="dn">Deny</button><button type="button" class="ok">Approve</button></div>
-<div class="ap"><b>LAB</b><div><div class="t">Clean up old backups (frees 12 GB)</div><div class="s"><i class="h">HIGH</i>Delete, waited 22m</div></div><button type="button" class="dn">Deny</button><button type="button" class="ok">Approve</button></div>
-<p class="hint" id="qmore">Nothing else after these.</p>
-</div></div>
-<!-- SAMPLE DATA · Module roster: one <div class="ros"> per module. Give a status span id="rs-NAME" if approvals should update it. -->
-<div class="card"><div class="hd">Modules<span class="tg"><span id="ld">5/6</span> working</span></div><div class="bd">
-<div class="ros"><b>JARVIS</b><span>Orchestrator</span><span class="s">WORKING</span><span class="x">1m</span></div>
-<div class="ros"><b>BRIEF</b><span>Morning brief</span><span class="s">WORKING</span><span class="x">2h</span></div>
-<div class="ros"><b>SCOUT</b><span>Job alerts</span><span class="s n" id="rs-SCOUT">NEEDS YOU</span><span class="x">9m</span></div>
-<div class="ros"><b>COMMS</b><span>Discord, Telegram</span><span class="s n" id="rs-COMMS">NEEDS YOU</span><span class="x">14m</span></div>
-<div class="ros"><b>LAB</b><span>Home lab</span><span class="s n" id="rs-LAB">NEEDS YOU</span><span class="x">22m</span></div>
-<div class="ros"><b>NEWS</b><span>World news</span><span class="s">WORKING</span><span class="x">3m</span></div>
-<div class="ros"><b>TUTOR</b><span>French drills</span><span class="s p">PAUSED</span><span class="x">1d</span></div>
-</div></div>
-<p class="sample">Sample items: approving or denying one here doesn't run anything yet.</p>
-</section>
+               <section class="mod" data-m="approvals">
+                    <!-- SAMPLE DATA · Approvals: each <div class="ap"> is one item. <b> = module name (must match an id="rs-NAME" in the roster), <i> = risk (class "h" = high). Approve/Deny are wired in js/app.js (resolve()). -->
+                    <div class="card">
+                         <div class="hd">Waiting on you<span class="tg w" id="pend">3 PENDING</span></div>
+                         <div class="bd" id="apl">
+                              <div class="ap"><b>SCOUT</b>
+                                   <div>
+                                        <div class="t">Save 2 new SOC roles to shortlist</div>
+                                        <div class="s"><i>LOW</i>Save, waited 9m</div>
+                                   </div><button type="button" class="dn">Deny</button><button type="button"
+                                        class="ok">Approve</button>
+                              </div>
+                              <div class="ap"><b>COMMS</b>
+                                   <div>
+                                        <div class="t">Post weekly update to Discord</div>
+                                        <div class="s"><i>MEDIUM</i>Send, waited 14m</div>
+                                   </div><button type="button" class="dn">Deny</button><button type="button"
+                                        class="ok">Approve</button>
+                              </div>
+                              <div class="ap"><b>LAB</b>
+                                   <div>
+                                        <div class="t">Clean up old backups (frees 12 GB)</div>
+                                        <div class="s"><i class="h">HIGH</i>Delete, waited 22m</div>
+                                   </div><button type="button" class="dn">Deny</button><button type="button"
+                                        class="ok">Approve</button>
+                              </div>
+                              <p class="hint" id="qmore">Nothing else after these.</p>
+                         </div>
+                    </div>
+                    <!-- SAMPLE DATA · Module roster: one <div class="ros"> per module. Give a status span id="rs-NAME" if approvals should update it. -->
+                    <div class="card">
+                         <div class="hd">Modules<span class="tg"><span id="ld">5/6</span> working</span></div>
+                         <div class="bd">
+                              <div class="ros"><b>JARVIS</b><span>Orchestrator</span><span class="s">WORKING</span><span
+                                        class="x">1m</span></div>
+                              <div class="ros"><b>BRIEF</b><span>Morning brief</span><span class="s">WORKING</span><span
+                                        class="x">2h</span></div>
+                              <div class="ros"><b>SCOUT</b><span>Job alerts</span><span class="s n" id="rs-SCOUT">NEEDS
+                                        YOU</span><span class="x">9m</span></div>
+                              <div class="ros"><b>COMMS</b><span>Discord, Telegram</span><span class="s n"
+                                        id="rs-COMMS">NEEDS YOU</span><span class="x">14m</span></div>
+                              <div class="ros"><b>LAB</b><span>Home lab</span><span class="s n" id="rs-LAB">NEEDS
+                                        YOU</span><span class="x">22m</span></div>
+                              <div class="ros"><b>NEWS</b><span>World news</span><span class="s">WORKING</span><span
+                                        class="x">3m</span></div>
+                              <div class="ros"><b>TUTOR</b><span>French drills</span><span
+                                        class="s p">PAUSED</span><span class="x">1d</span></div>
+                         </div>
+                    </div>
+                    <p class="sample">Sample items: approving or denying one here doesn't run anything yet.</p>
+               </section>
 
-<!-- Conversation: everything said so far. The talk bar at the bottom shows only the latest line. -->
-<section class="mod" data-m="talk">
-<div class="states" id="states"><div data-s="TYPING">Typing</div><div data-s="LISTENING">Listening</div><div data-s="THINKING">Thinking</div><div data-s="PLANNING">Planning</div><div data-s="EXECUTING">Doing it</div></div>
-<div id="chatlog">
-<div class="msg me">Jarvis, what's on my plate today?<div class="meta">You on Telegram, 8:31 AM</div></div>
-<div class="msg bot">Two job alerts to review, your Week 2 AppSec lab report, and French practice at 6 PM.<div class="meta">Jarvis, 8:31 AM</div></div>
-</div>
-<div class="asks"><button type="button" class="ask" data-cmd="/brief">/brief</button><button type="button" class="ask" data-cmd="/jobs">/jobs</button><button type="button" class="ask" data-cmd="/news">/news</button><button type="button" class="ask" data-cmd="/lab status">/lab status</button><button type="button" class="ask" data-cmd="Check my tasks">Check my tasks</button></div>
-</section>
+               <!-- Conversation: everything said so far. The talk bar at the bottom shows only the latest line. -->
+               <section class="mod" data-m="talk">
+                    <div class="states" id="states">
+                         <div data-s="TYPING">Typing</div>
+                         <div data-s="LISTENING">Listening</div>
+                         <div data-s="THINKING">Thinking</div>
+                         <div data-s="PLANNING">Planning</div>
+                         <div data-s="EXECUTING">Doing it</div>
+                    </div>
+                    <div id="chatlog">
+                         <div class="msg me">Jarvis, what's on my plate today?<div class="meta">You on Telegram, 8:31 AM
+                              </div>
+                         </div>
+                         <div class="msg bot">Two job alerts to review, your Week 2 AppSec lab report, and French
+                              practice at 6 PM.<div class="meta">Jarvis, 8:31 AM</div>
+                         </div>
+                    </div>
+                    <div class="asks"><button type="button" class="ask" data-cmd="/brief">/brief</button><button
+                              type="button" class="ask" data-cmd="/jobs">/jobs</button><button type="button" class="ask"
+                              data-cmd="/news">/news</button><button type="button" class="ask"
+                              data-cmd="/lab status">/lab status</button><button type="button" class="ask"
+                              data-cmd="Check my tasks">Check my tasks</button></div>
+               </section>
 
-<!-- Controls: emergency stop, take control and the switches. Behaviour is in js/app.js. -->
-<section class="mod" data-m="control">
-<button type="button" class="em" id="estop">Emergency stop</button>
-<button type="button" class="tc" id="tctl">Take control</button>
-<div class="card"><div class="hd">Switches<span class="tg" id="sysst">Online</span></div><div class="bd sws">
-<button type="button" role="switch" class="sw" id="sw-auto">Auto-approve<i></i></button>
-<button type="button" role="switch" class="sw on" id="sw-speak">Speak replies<i></i></button>
-<button type="button" role="switch" class="sw" id="sw-hands">Hands-free<i></i></button>
-<button type="button" role="switch" class="sw" id="sw-holo">Holographic<i></i></button>
-<button type="button" role="switch" class="sw" id="sw-boot">Boot screen<i></i></button>
-</div></div>
-<div class="card"><div class="hd">Look and sound</div><div class="bd">
-<div class="vsel" id="pal"><span>Core</span><div><button type="button" data-p="ember" class="pb on">Ember</button><button type="button" data-p="cyan" class="pb">Cyan</button><button type="button" data-p="blue" class="pb">Blue</button><button type="button" data-p="ice" class="pb">Ice</button></div></div>
-<div class="vsel"><label for="vpick">Voice</label><select id="vpick"><option value="">Browser default</option></select><button type="button" id="vtest">Test</button></div>
-<div class="vsel"><label for="tzpick">Zone</label><select id="tzpick"></select></div>
-<p class="hint" id="vnote">British male voice preferred for a Jarvis feel.</p>
-</div></div>
-<p class="sample">Up 3 days on the local node, Proxmox. Emergency stop, take control and auto-approve are still demo actions.</p>
-</section>
+               <!-- Controls: emergency stop, take control and the switches. Behaviour is in js/app.js. -->
+               <section class="mod" data-m="control">
+                    <button type="button" class="em" id="estop">Emergency stop</button>
+                    <button type="button" class="tc" id="tctl">Take control</button>
+                    <div class="card">
+                         <div class="hd">Switches<span class="tg" id="sysst">Online</span></div>
+                         <div class="bd sws">
+                              <button type="button" role="switch" class="sw" id="sw-auto">Auto-approve<i></i></button>
+                              <button type="button" role="switch" class="sw on" id="sw-speak">Speak
+                                   replies<i></i></button>
+                              <button type="button" role="switch" class="sw" id="sw-hands">Hands-free<i></i></button>
+                              <button type="button" role="switch" class="sw" id="sw-holo">Holographic<i></i></button>
+                              <button type="button" role="switch" class="sw" id="sw-boot">Boot screen<i></i></button>
+                         </div>
+                    </div>
+                    <div class="card">
+                         <div class="hd">Look and sound</div>
+                         <div class="bd">
+                              <div class="vsel" id="pal"><span>Core</span>
+                                   <div><button type="button" data-p="ember" class="pb on">Ember</button><button
+                                             type="button" data-p="cyan" class="pb">Cyan</button><button type="button"
+                                             data-p="blue" class="pb">Blue</button><button type="button" data-p="ice"
+                                             class="pb">Ice</button></div>
+                              </div>
+                              <div class="vsel"><label for="vpick">Voice</label><select id="vpick">
+                                        <option value="">Browser default</option>
+                                   </select><button type="button" id="vtest">Test</button></div>
+                              <div class="vsel"><label for="tzpick">Zone</label><select id="tzpick"></select></div>
+                              <p class="hint" id="vnote">British male voice preferred for a Jarvis feel.</p>
+                         </div>
+                    </div>
+                    <p class="sample">Up 3 days on the local node, Proxmox. Emergency stop, take control and
+                         auto-approve are still demo actions.</p>
+               </section>
 
-</div>
-</aside>
+          </div>
+     </aside>
 
-<!-- The talk bar: Jarvis's latest line, and where you type or speak. Messages go to the bot if js/config.js has apiUrl set; otherwise you get demo replies.
+     <!-- The talk bar: Jarvis's latest line, and where you type or speak. Messages go to the bot if js/config.js has apiUrl set; otherwise you get demo replies.
      Files come in with the paperclip, by dropping them anywhere on the page, or by pasting; #files shows the ones not sent yet. -->
-<section class="talk" aria-label="Talk to Jarvis">
-<div class="caption" id="caption">
-<div class="wave" id="wave" aria-hidden="true"></div>
-<!-- SAMPLE DATA · Greeting: overnight summary text. The pending count is updated by js/app.js. -->
-<p id="greet">Good <span id="tod">morning</span>, sir. Jarvis ran 3 jobs overnight. Two new job alerts, <span id="np">3</span> need your OK.</p>
-<p id="cap" aria-live="polite" hidden></p>
-<button type="button" id="history" data-open="talk" aria-label="Conversation"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Conversation</span></button>
-</div>
-<ul class="files" id="files" aria-label="Files to send" aria-live="polite" hidden></ul>
-<form class="input" id="cform" onsubmit="return false">
-<button type="button" id="clip" class="mic" aria-label="Add files" title="Add files"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20.5 11.5l-8.8 8.8a5.6 5.6 0 0 1-7.9-7.9l9-9a3.8 3.8 0 0 1 5.4 5.4l-9 8.9a1.9 1.9 0 0 1-2.7-2.7l8.2-8.2"/></svg></button>
-<input type="file" id="pick" multiple hidden>
-<input class="field" id="cin" type="text" autocomplete="off" aria-label="Message to Jarvis" placeholder="Ask Jarvis">
-<button type="button" id="mic" class="mic" aria-label="Voice input"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg></button>
-<button type="submit" class="btn">Send</button>
-</form>
-<p id="vstat" class="meta" role="status"></p>
-</section>
+     <section class="talk" aria-label="Talk to Jarvis">
+          <div class="caption" id="caption">
+               <div class="wave" id="wave" aria-hidden="true"></div>
+               <!-- SAMPLE DATA · Greeting: overnight summary text. The pending count is updated by js/app.js. -->
+               <p id="greet">Good <span id="tod">morning</span>, sir. Jarvis ran 3 jobs overnight. Two new job alerts,
+                    <span id="np">3</span> need your OK.</p>
+               <p id="cap" aria-live="polite" hidden></p>
+               <button type="button" id="history" data-open="talk" aria-label="Conversation"><svg width="18" height="18"
+                         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                         <path d="M4 5h16v11H9l-5 4z" />
+                    </svg><span>Conversation</span></button>
+          </div>
+          <ul class="files" id="files" aria-label="Files to send" aria-live="polite" hidden></ul>
+          <form class="input" id="cform" onsubmit="return false">
+               <button type="button" id="clip" class="mic" aria-label="Add files" title="Add files"><svg width="19"
+                         height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" aria-hidden="true">
+                         <path
+                              d="M20.5 11.5l-8.8 8.8a5.6 5.6 0 0 1-7.9-7.9l9-9a3.8 3.8 0 0 1 5.4 5.4l-9 8.9a1.9 1.9 0 0 1-2.7-2.7l8.2-8.2" />
+                    </svg></button>
+               <input type="file" id="pick" multiple hidden>
+               <input class="field" id="cin" type="text" autocomplete="off" aria-label="Message to Jarvis"
+                    placeholder="Ask Jarvis">
+               <button type="button" id="mic" class="mic" aria-label="Voice input"><svg width="18" height="18"
+                         viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                         <rect x="9" y="2" width="6" height="12" rx="3" />
+                         <path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8" />
+                    </svg></button>
+               <button type="submit" class="btn">Send</button>
+          </form>
+          <p id="vstat" class="meta" role="status"></p>
+     </section>
 
-<script src="js/config.js"></script>
-<script src="js/data.js"></script>
-<script src="js/scene.js?v=3"></script>
-<script src="js/app.js?v=3"></script>
+     <script src="js/config.js"></script>
+     <script src="js/data.js"></script>
+     <script src="js/scene.js?v=3"></script>
+     <script src="js/app.js?v=3"></script>
 </body>
+
 </html>
