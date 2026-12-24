@@ -94,6 +94,14 @@ def test_the_token_is_checked_either_way(site, monkeypatch):
     assert ask(site, Authorization="Bearer secret", **LINES).status == 200
 
 
+@pytest.mark.parametrize("path, rule", [("/", "no-cache"), ("/css/style.css?v=2", "no-cache"), ("/js/app.js?v=2", "no-cache"), ("/js/config.js", "no-store")])
+def test_an_update_never_mixes_with_files_the_browser_saved(site, path, rule):
+    connection = http.client.HTTPConnection(*site, timeout=10)
+    connection.request("GET", path)
+    response = connection.getresponse()
+    assert response.status == 200 and response.getheader("Cache-Control") == rule and len(response.read()) > 200
+
+
 # ---------------------------------------------------------------- the page
 
 def read(name):
@@ -126,7 +134,7 @@ def test_every_region_has_a_label_a_place_and_a_panel():
 
 def test_everything_the_page_loads_is_there_and_in_the_docker_image():
     page, css = read("index.html"), read("css/style.css")
-    files = set(re.findall(r'(?:src|href)="([^"#:]+)"', page)) | {u.replace("../", "") for u in re.findall(r"url\(([^)]+)\)", css)}
+    files = {name.split("?")[0] for name in re.findall(r'(?:src|href)="([^"#:]+)"', page)} | {u.replace("../", "") for u in re.findall(r"url\(([^)]+)\)", css)}
     assert {"js/scene.js", "js/app.js", "fonts/lexend.woff2", "fonts/departure-mono.woff2"} <= files
     dockerfile = read("Dockerfile")
     for name in files:

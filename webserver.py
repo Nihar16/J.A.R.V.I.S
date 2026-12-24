@@ -44,6 +44,8 @@ class Handler(SimpleHTTPRequestHandler):
         self.send_header("Referrer-Policy", "no-referrer")
         if self.path.startswith(("/data/", "/js/config.js")):
             self.send_header("Cache-Control", "no-store")
+        else:  # browsers may keep a copy, but must ask if it's still good: an update never mixes with old files
+            self.send_header("Cache-Control", "no-cache")
         super().end_headers()
 
     def _json(self, status, payload):
