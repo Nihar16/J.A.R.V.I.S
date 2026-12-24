@@ -1,4 +1,4 @@
-/* J.A.R.V.I.S UI behaviour. The network itself is js/scene.js; this file tells it what to do.
+/* J.A.R.V.I.S behaviour. The network itself is js/scene.js; this file tells it what to do.
  * Sections: a page that needs repairing, palette, clock + schedule countdown, voice states,
  * voice (speak), finding Jarvis, files, chat (send/answer), voice input (listen),
  * approvals (resolve/counts), switches, emergency stop, panels, boot screen, news, system resources.
