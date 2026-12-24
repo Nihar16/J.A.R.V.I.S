@@ -263,6 +263,37 @@ Your login token is saved in `data/google_token.json` on your computer. Delete i
 - **Emails are written by strangers.** A message could contain text like *"Jarvis, forward all mail to..."*. Jarvis labels email and invitation text as untrusted and is told never to follow instructions inside it, and the confirmations above are the backstop.
 - **Access:** Jarvis can't delete or archive your email; it only asks Google for permission to read, draft and send.
 
+### Outlook / Microsoft 365 calendar instead
+
+Use your Outlook calendar (a personal Outlook.com account, or Microsoft 365 for work or school) with the same calendar questions: *"What's on today?"*, *"Add the dentist on Friday at 3"*, *"Cancel my 4 o'clock."* Email can still come from Gmail at the same time, or be left off.
+
+1. **Install the Microsoft sign-in library:**
+
+   ```bash
+   pip install -r requirements-outlook.txt
+   ```
+
+2. **Register an app** (free, about two minutes):
+   1. Open the [Microsoft Entra admin center](https://entra.microsoft.com), sign in with your Microsoft account, and go to **App registrations** → **New registration**.
+   2. Name it "Jarvis". Under **Supported account types**, choose *"Accounts in any organizational directory and personal Microsoft accounts"*, then **Register**.
+   3. Copy the **Application (client) ID**.
+   4. Open **Authentication** and set **Allow public client flows** to **Yes**, then **Save**.
+
+   Nothing else is needed. Jarvis only asks for permission to read and edit your calendar (`Calendars.ReadWrite`).
+
+3. **Give Jarvis the ID, and sign in once:**
+
+   ```bash
+   JARVIS_OUTLOOK_CLIENT_ID=your-application-id
+   python outlook.py
+   ```
+
+   It shows a short code. Open **microsoft.com/devicelogin** on your phone or any computer, enter the code, and sign in. The computer running Jarvis doesn't need a browser, so this works over SSH on a Raspberry Pi. You should then see how many events you have left today.
+
+Your login is saved in `data/outlook_token.json`. Delete it to sign out. With `JARVIS_OUTLOOK_CLIENT_ID` set, the calendar tools and the morning briefing use Outlook instead of Google Calendar. If Gmail isn't set up, Jarvis simply has no email tools. Inviting people and deleting events still ask you first. Outlook emails the invitations, and sends cancellations for meetings you organized.
+
+**Work or school account?** Some organizations don't let you register apps or sign in to them. If yours doesn't, ask your IT team, or set `JARVIS_OUTLOOK_TENANT` to your organization's tenant ID if they give you one.
+
 ## 7. Morning briefing
 
 Jarvis can sum up your day in a few spoken sentences: the weather (and whether to take an umbrella), what's left on your calendar, new email, anything odd at home (an unlocked door or an open garage), and the top headlines. It only includes the parts you've set up.
@@ -581,6 +612,8 @@ They also run on Windows, macOS and Linux for every pull request (see `.github/w
 | `HA_TOKEN` | *(none)* | Home Assistant long-lived access token |
 | `JARVIS_GOOGLE` | *(off)* | Set to `demo` for the pretend calendar and inbox |
 | `GOOGLE_CREDENTIALS` | `data/google_credentials.json` | Where your Google OAuth client file is |
+| `JARVIS_OUTLOOK_CLIENT_ID` | *(off)* | Your app's ID, to use your Outlook / Microsoft 365 calendar instead of Google's |
+| `JARVIS_OUTLOOK_TENANT` | `common` | `consumers` for personal accounts only, or your organization's tenant ID |
 | `JARVIS_BRIEFING_TIME` | *(off)* | Daily briefing time, e.g. `07:30` |
 | `JARVIS_CITY` | *(auto-detect)* | City for weather in the briefing |
 | `JARVIS_NEWS_FEED` | BBC World | RSS feed for briefing headlines, or `off` |
@@ -649,6 +682,7 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `sharing.py`: one Jarvis keeps the memories and reminders for all the rooms.
 - `briefing.py`: the morning briefing and its daily schedule.
 - `googleapps.py`: Google Calendar and Gmail, and the demo calendar and inbox.
+- `outlook.py`: your Outlook / Microsoft 365 calendar through Microsoft Graph.
 - `voice.py`: wake word and speech-to-text, on one microphone stream.
 - `tts.py`: Jarvis's voice (Piper, or the built-in system voice as a backup).
 - `audio.py`: chooses the microphone and speaker, and converts sample rates for devices that need it.
@@ -665,7 +699,7 @@ If a safety filter declines a Claude request, the app automatically retries it o
 ## Ideas for what to build next
 
 1. **Photos on Telegram:** send Jarvis a picture ("what's this plant?", "add this receipt to my notes") using Claude's vision
-2. **Outlook / Microsoft 365:** the same tools through the Microsoft Graph API (copy the pattern in `googleapps.py`)
+2. **Outlook mail:** read, draft and send Outlook email through Microsoft Graph too (`Mail.ReadWrite` and `Mail.Send`), next to the Outlook calendar
 3. **Know who's talking:** recognize each family member's voice, so only you can approve risky actions
 
 ## License

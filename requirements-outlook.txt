@@ -1,0 +1,2 @@
+# Optional: use your Outlook / Microsoft 365 calendar (set JARVIS_OUTLOOK_CLIENT_ID, then run python outlook.py)
+msal>=1.24,<2
