@@ -72,6 +72,15 @@ class HomeAssistant:
             raise ValueError(f"Home Assistant rejected {domain}.{service}: {r.text[:200]}")
         self._check(r)
 
+    def ask(self, domain, service, data):
+        """An action that answers, like todo.get_items: returns its response (Home Assistant 2024.8+)."""
+        r = requests.post(f"{self.url}/api/services/{domain}/{service}?return_response",
+                          headers=self.headers, json=data, timeout=15)
+        if r.status_code == 400:
+            raise ValueError(f"Home Assistant rejected {domain}.{service}: {r.text[:200]}")
+        self._check(r)
+        return r.json().get("service_response", {})
+
 
 class DemoHome:
     """A pretend house with the same interface, so you can try everything without hardware."""
@@ -83,6 +92,13 @@ class DemoHome:
             return {"entity_id": entity_id, "state": state, "attributes": {"friendly_name": name, **attrs},
                     "last_changed": hour_ago}
 
+        self.todo = {
+            "todo.shopping_list": [{"summary": "Milk", "uid": "u1", "status": "needs_action"},
+                                   {"summary": "Eggs", "uid": "u2", "status": "needs_action"},
+                                   {"summary": "Coffee", "uid": "u3", "status": "completed"}],
+            "todo.chores": [{"summary": "Take out the bins", "uid": "u4", "status": "needs_action"}],
+        }
+        self._next_uid = 4
         self.entities = {x["entity_id"]: x for x in [
             e("light.living_room", "on", "Living Room Light", brightness=200, color_name="warm white"),
             e("light.bedroom", "off", "Bedroom Light", brightness=0),
@@ -93,6 +109,8 @@ class DemoHome:
             e("cover.garage_door", "closed", "Garage Door", device_class="garage"),
             e("cover.living_room_blinds", "open", "Living Room Blinds"),
             e("lock.front_door", "locked", "Front Door Lock"),
+            e("todo.shopping_list", "2", "Shopping List"),
+            e("todo.chores", "1", "Chores"),
             e("media_player.tv", "off", "Living Room TV", device_class="tv"),
             e("media_player.kitchen_speaker", "idle", "Kitchen Speaker", device_class="speaker"),
             e("media_player.bedroom_speaker", "idle", "Bedroom Speaker", device_class="speaker"),
@@ -129,6 +147,32 @@ class DemoHome:
     def states(self):
         return copy.deepcopy(list(self.entities.values()))
 
+    def ask(self, domain, service, data):
+        if (domain, service) != ("todo", "get_items"):
+            raise ValueError(f"{domain}.{service} doesn't return anything")
+        wanted = data.get("status") or ["needs_action", "completed"]
+        ids = data["entity_id"] if isinstance(data["entity_id"], list) else [data["entity_id"]]
+        return {i: {"items": [dict(x) for x in self.todo[i] if x["status"] in wanted]} for i in ids}
+
+    def _todo(self, entity_id, service, data):
+        items = self.todo[entity_id]
+        names = data["item"] if isinstance(data["item"], list) else [data["item"]]
+        if service == "add_item":
+            self._next_uid += 1
+            items.append({"summary": data["item"], "uid": f"u{self._next_uid}", "status": "needs_action"})
+        for name in names:
+            match = [x for x in items if name in (x["summary"], x["uid"])]
+            if service in ("remove_item", "update_item") and not match:
+                raise ValueError(f"Unable to find to-do list item: {name}")
+            if service == "remove_item":
+                items.remove(match[0])
+            elif service == "update_item":
+                match[0].update({k: v for k, v in data.items() if k in ("status", "rename")})
+                if "rename" in data:
+                    match[0]["summary"] = data["rename"]
+        self.entities[entity_id]["state"] = str(sum(x["status"] == "needs_action" for x in items))
+        print(f"   📝 [demo] todo.{service} {entity_id}: {data['item']}")
+
     def state(self, entity_id):
         return copy.deepcopy(self.entities.get(entity_id))
 
@@ -164,6 +208,8 @@ class DemoHome:
             print(f"   📱 [demo] phone notification ({service}): {data.get('message')}")
             return
         ids = data["entity_id"]
+        if domain == "todo":
+            return self._todo(ids, service, data)
         if domain == "music_assistant" and service == "transfer_queue":
             source, target = self.entities[data["source_player"]], self.entities[data["entity_id"]]
             target["state"] = "playing"

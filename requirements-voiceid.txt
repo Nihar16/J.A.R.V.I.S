@@ -1,0 +1,2 @@
+# Optional: know who is talking by their voice (python voiceid.py enroll YourName)
+sherpa-onnx>=1.10,<3
