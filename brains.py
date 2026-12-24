@@ -18,6 +18,7 @@ import googleapps  # adds calendar and email tools when set up
 import smarthome  # adds smart home tools when HA_URL is set
 import music  # adds music tools when HA_URL is set (needs Music Assistant)
 import rooms  # follow me: which room you are in, from motion sensors
+import lists  # adds shopping and to-do list tools when HA_URL is set
 import tools
 
 MAX_TOOL_ROUNDS = 10  # safety limit on tool calls per message
@@ -41,6 +42,7 @@ def system_prompt():
                    "For reminders tied to arriving at or leaving a place, use set_place_reminder. "
                    "To tell people in other rooms something ('tell everyone dinner's ready'), use announce. "
                    "For music, use play_music, music_control and now_playing. "
+                   "For the shopping list and other to-do lists, use add_to_list, show_list and check_off. "
                    "speakers='here' means the room the user is in now (from motion sensors).")
         prompt += rooms.prompt_hint()
     if googleapps.google is not None:
