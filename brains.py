@@ -18,8 +18,8 @@ import googleapps  # adds calendar and email tools when set up
 import smarthome  # adds smart home tools when HA_URL is set
 import music  # adds music tools when HA_URL is set (needs Music Assistant)
 import rooms  # follow me: which room you are in, from motion sensors
-import voiceid  # who is talking, if Jarvis knows their voice
 import tools
+import voiceid  # who is talking, if Jarvis knows their voice
 
 MAX_TOOL_ROUNDS = 10  # safety limit on tool calls per message
 
