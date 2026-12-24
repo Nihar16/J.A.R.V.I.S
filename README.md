@@ -477,6 +477,27 @@ Then it goes like this:
 - **One try per request.** After 3 wrong PINs within 10 minutes, PIN approval locks for 10 minutes.
 - **Anyone nearby can hear you say it**, so pick something that isn't your bank PIN, and change it if a guest overhears. If that's a concern for your front door, leave the PIN unset: risky actions then need the keyboard, or are refused in always-on mode.
 
+### Know who's talking (voice ID)
+
+Jarvis can recognize each person in the house by their voice, on your own computer.
+
+- **It knows who asked:** the AI is told *"Nihar is talking"*, so it can answer you by name and remember *"Nihar's sister is Priya"* instead of "the user's sister".
+- **Reminders say whose they are:** *"Reminder for Asha: feed the cat."*
+- **Only some people can approve:** with `JARVIS_VOICE_ID_APPROVERS=Nihar`, a spoken PIN only counts in Nihar's voice. So a guest who overheard the PIN still can't unlock the door. It's the PIN *and* the voice: a voice alone never approves anything, because a voice can be recorded or imitated. A PIN in the wrong voice counts as a wrong try towards the lockout.
+
+To set it up, on the computer with the microphone:
+
+```bash
+pip install -r requirements-voiceid.txt
+python voiceid.py enroll Nihar
+```
+
+It asks you to say 4 short sentences (one of them is the digits 0 to 9, so a spoken PIN matches well). Do it in the room where you'll use Jarvis, then repeat for everyone in the house. `python voiceid.py test` says who it thinks is talking, with the scores; `list` and `remove Nihar` do what they say.
+
+- **Everything stays on your computer.** The first enrollment downloads a 28 MB voice model into `data/voices/`. Voice prints are saved in `data/voice_ids.json`: numbers that describe a voice, not recordings.
+- **It works in the voice modes** (push-to-talk and hands-free). Typed messages, the web dashboard, Telegram and Discord aren't affected.
+- **Short phrases are harder.** Someone it doesn't recognize is treated as a guest, and "hi" alone is too short to tell. If it often doesn't recognize you, enroll again where you use Jarvis, or lower `JARVIS_VOICE_ID_THRESHOLD` a little (default `0.45`; `test` shows your scores).
+
 ## 12. Text Jarvis from your phone (Telegram)
 
 Message Jarvis from anywhere: *"Did I leave the garage open?"*, *"Turn the heating up, I'm on my way"*, *"Remind me to call Mom at 6."* It's the same Jarvis, with the same smart home, calendar, memories and reminders.
@@ -595,6 +616,8 @@ They also run on Windows, macOS and Linux for every pull request (see `.github/w
 | `JARVIS_MIC` | *(default)* | Microphone: a device number or part of its name (`python -m sounddevice` lists them) |
 | `JARVIS_SPEAKER` | *(default)* | Speaker, chosen the same way |
 | `JARVIS_VOICE_PIN` | *(off)* | 4 to 8 digits to approve risky actions by voice in hands-free mode |
+| `JARVIS_VOICE_ID_APPROVERS` | *(anyone)* | With voice ID: only these people's spoken PIN counts, e.g. `Nihar,Asha` |
+| `JARVIS_VOICE_ID_THRESHOLD` | `0.45` | How close a voice must be to an enrolled one (0 to 1; higher is stricter) |
 | `JARVIS_PERSON` | *(the only person)* | Your person in Home Assistant, e.g. `person.sam`, for place reminders |
 | `JARVIS_ANNOUNCE_SPEAKERS` | *(every speaker but TVs)* | Speakers "everyone" means for announcements, e.g. `kitchen, bedroom` |
 | `JARVIS_TTS_ENGINE` | *(the first one)* | Home Assistant text-to-speech engine for announcements, e.g. `tts.piper` |
@@ -650,6 +673,7 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `briefing.py`: the morning briefing and its daily schedule.
 - `googleapps.py`: Google Calendar and Gmail, and the demo calendar and inbox.
 - `voice.py`: wake word and speech-to-text, on one microphone stream.
+- `voiceid.py`: knows who's talking, from each person's voice.
 - `tts.py`: Jarvis's voice (Piper, or the built-in system voice as a backup).
 - `audio.py`: chooses the microphone and speaker, and converts sample rates for devices that need it.
 - `reminders.py`: saved reminders (by time or place) and the background check that says them when they're due.

@@ -26,6 +26,7 @@ import smarthome
 import discord_bot
 import telegram_bot
 import tools
+import voiceid
 from responder import Responder
 
 HELP = """Commands:
@@ -77,7 +78,7 @@ def wake_loop(brain, voice, say, always_on=False):
 
         # keep the conversation going while the user keeps talking
         while text:
-            print(f"🗣️  You: {text}")
+            print(f"🗣️  {voiceid.notice(voice) or 'You'}: {text}")  # who said it, if Jarvis knows their voice
             if is_goodbye(text):
                 if not always_on:
                     say("Goodbye.")
@@ -162,7 +163,10 @@ def main():
     tools.notify = lambda msg: say(msg)
     pin = approval.pin_from_env() if args.wake else None
     if voice and pin:  # hands-free: approve risky actions by saying the PIN
-        tools.approve = approval.VoicePin(pin, voice, lambda: current_reply and current_reply.wait_until_quiet())
+        only = voiceid.approvers()  # with voice ID: only these people's spoken PIN counts
+        tools.approve = approval.VoicePin(
+            pin, voice, lambda: current_reply and current_reply.wait_until_quiet(),
+            check_speaker=(lambda: voiceid.check_approver(getattr(voice, "last_audio", None))) if only else None)
     elif voice and tools.keyboard:
         tools.announce = lambda question: voice.speak("I need your confirmation on the keyboard. " + question)
 
@@ -171,6 +175,8 @@ def main():
     if rooms.status_line():
         print(rooms.status_line())
     print(googleapps.status_line())
+    if voiceid.status_line():
+        print(voiceid.status_line())
     shared = sharing.start()  # shared memory between rooms, if set up
     if shared:
         print(shared)
@@ -219,7 +225,9 @@ def main():
             if not text:
                 print("(didn't catch that)")
                 continue
-            print(f"🗣️  You: {text}")
+            print(f"🗣️  {voiceid.notice(voice) or 'You'}: {text}")
+        else:
+            voiceid.typed()  # typed, so no voice to go by
         if not text:
             continue
 

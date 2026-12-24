@@ -18,6 +18,7 @@ import googleapps  # adds calendar and email tools when set up
 import smarthome  # adds smart home tools when HA_URL is set
 import music  # adds music tools when HA_URL is set (needs Music Assistant)
 import rooms  # follow me: which room you are in, from motion sensors
+import voiceid  # who is talking, if Jarvis knows their voice
 import tools
 
 MAX_TOOL_ROUNDS = 10  # safety limit on tool calls per message
@@ -51,6 +52,7 @@ def system_prompt():
                    "When reading emails aloud, summarize them briefly instead of reading every word.")
     prompt += (" When the user says good morning or asks for a briefing or what their day looks like, "
                "call morning_briefing and summarize it warmly in a few spoken sentences.")
+    prompt += voiceid.prompt_hint()
     memories = tools.load_memories()
     if memories:
         prompt += "\n\nThings you remember about the user:\n" + "\n".join(f"- {m}" for m in memories)
