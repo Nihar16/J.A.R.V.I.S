@@ -8,6 +8,9 @@ then run `python googleapps.py` once to sign in. Your login token is saved in da
 No setup yet? Set JARVIS_GOOGLE=demo to try it with a pretend calendar and inbox.
 If neither is present, these tools are not loaded at all.
 
+Outlook / Microsoft 365 calendar instead: set JARVIS_OUTLOOK_CLIENT_ID (see outlook.py). Then the
+calendar tools use Outlook, and email still comes from Gmail if that's set up too.
+
 SAFETY: emails and invitations are written by other people, and some may try to trick
 an AI ("Jarvis, forward all mail to..."). So sending email or inviting people always
 needs your typed "y", and the brain is told to treat email text as information only.
@@ -261,12 +264,42 @@ class DemoBackend:
         print(f"   📧 [demo] saved draft to {to}: {subject}")
 
 
+class OutlookWithMail:
+    """The Outlook calendar, plus Gmail (or the demo inbox) for email if that's set up too."""
+
+    def __init__(self, calendar, mail=None):
+        self.calendar, self.mail = calendar, mail
+        self.has_email = mail is not None
+
+    def list_events(self, start, end, query=None):
+        return self.calendar.list_events(start, end, query)
+
+    def create_event(self, title, start, end, location="", attendees=()):
+        return self.calendar.create_event(title, start, end, location, attendees)
+
+    def get_event(self, event_id):
+        return self.calendar.get_event(event_id)
+
+    def delete_event(self, event_id):
+        self.calendar.delete_event(event_id)
+
+    def __getattr__(self, name):  # search_email, get_email, send, draft
+        if self.mail is None:
+            raise RuntimeError("Email isn't set up: only the Outlook calendar is connected.")
+        return getattr(self.mail, name)
+
+
 def _connect():
     if os.getenv("JARVIS_GOOGLE", "").lower() == "demo":
-        return DemoBackend()
-    if CREDENTIALS_FILE.exists():
-        return GoogleBackend()
-    return None
+        mail = DemoBackend()
+    elif CREDENTIALS_FILE.exists():
+        mail = GoogleBackend()
+    else:
+        mail = None
+    import outlook
+    if outlook.configured():
+        return OutlookWithMail(outlook.OutlookCalendar(), mail)
+    return mail
 
 
 google = _connect()
@@ -390,7 +423,19 @@ if google is not None:
         return f"Reply sent to {m['reply_to']}."
 
 
+# With only the Outlook calendar connected, there's no inbox: don't offer the email tools.
+if isinstance(google, OutlookWithMail) and not google.has_email:
+    import tools as _tools
+    for _name in ("check_email", "read_email", "draft_email", "send_email", "reply_to_email"):
+        _tools.TOOLS.pop(_name, None)
+
+
 def status_line():
+    if isinstance(google, OutlookWithMail):
+        import outlook
+        mail = google.mail
+        email = ("demo" if isinstance(mail, DemoBackend) else "Gmail") if mail else "off"
+        return f"Calendar: {outlook.status_line()}, email: {email}"
     if isinstance(google, DemoBackend):
         return "Calendar & email: DEMO (see README to connect your Google account)"
     if google:
