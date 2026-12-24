@@ -149,13 +149,15 @@ p,h1,h2{margin:0}
 .vsel .pb.on{border-color:var(--p);background:color-mix(in srgb,var(--p) 18%,transparent)}
 
 /* ---- TALK BAR ---- */
-.talk{position:fixed;z-index:35;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));width:min(820px,calc(100vw - 40px));transform:translateX(-50%)}
-.caption{position:relative;display:flex;align-items:center;gap:18px;min-height:72px;padding:12px 14px 12px 20px;border:2px solid color-mix(in srgb,var(--ice) 75%,transparent);border-radius:20px;background:var(--box);box-shadow:-10px 0 30px -8px color-mix(in srgb,var(--ice) 50%,transparent),10px 0 30px -8px color-mix(in srgb,var(--a) 50%,transparent),0 0 20px rgba(150,80,255,.34);cursor:pointer}
+.talk{position:fixed;z-index:35;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));width:min(820px,calc(100vw - 40px));transform:translateX(-50%);pointer-events:none}.talk>*{pointer-events:auto}   /* where nothing shows, the network behind it can be turned */
+.caption{position:relative;display:flex;align-items:center;gap:18px;min-height:72px;padding:12px 8px 12px 20px;border:2px solid color-mix(in srgb,var(--ice) 75%,transparent);border-radius:20px;background:var(--box);box-shadow:-10px 0 30px -8px color-mix(in srgb,var(--ice) 50%,transparent),10px 0 30px -8px color-mix(in srgb,var(--a) 50%,transparent),0 0 20px rgba(150,80,255,.34);cursor:pointer;transition:opacity .5s}
 /* its edge runs from the ice blue of the controls to the colour of the core, where the browser can cut a frame out of a gradient */
 @supports(mask-composite:exclude){.caption{border-color:transparent}.caption::before{content:"";position:absolute;inset:-2px;border-radius:inherit;padding:2px;background:linear-gradient(100deg,var(--ice),#9a7bff 34%,#ff4fb0 66%,var(--a));mask:linear-gradient(#000 0 0) content-box exclude,linear-gradient(#000 0 0);pointer-events:none}}
 .caption p{flex:1;min-width:0;max-height:7.2em;overflow-y:auto;font-size:18px;line-height:1.4;font-weight:500;overflow-wrap:anywhere;scrollbar-width:thin}
 .caption .you{opacity:.82;font-weight:400}
-#history{align-self:stretch;min-width:44px;min-height:44px;padding:0 13px;border:1px solid color-mix(in srgb,var(--ice) 50%,transparent);border-radius:9px;font:11px var(--pixel);white-space:nowrap}#history svg{display:none}#history:hover{background:color-mix(in srgb,var(--ice) 18%,transparent)}
+#capclose{display:grid;place-items:center;align-self:flex-start;flex-shrink:0;width:44px;height:44px;border-radius:10px;color:var(--muted)}#capclose:hover{color:#fff;background:color-mix(in srgb,var(--ice) 18%,transparent)}
+/* read or closed (js/app.js): it fades out and keeps the room of a short message, so nothing around it moves */
+.caption.gone{opacity:0;pointer-events:none}.caption.gone p{max-height:2.8em}.gone button{visibility:hidden}.gone p,.gone button,.gone~#vstat{transition:0s .5s}
 .wave{display:flex;align-items:center;gap:2px;width:92px;height:40px;flex-shrink:0}
 .wave i{flex:1;height:100%;border-radius:2px;background:var(--ice);transform:scaleY(.05);opacity:.9;box-shadow:0 0 7px color-mix(in srgb,var(--ice) 60%,transparent)}
 .wave.live i{background:var(--live);box-shadow:0 0 7px color-mix(in srgb,var(--live) 60%,transparent)}.wave.speak i{background:var(--ok);box-shadow:0 0 7px color-mix(in srgb,var(--ok) 60%,transparent)}
@@ -165,7 +167,7 @@ p,h1,h2{margin:0}
 .field:focus{border-color:var(--ice);box-shadow:0 0 5px color-mix(in srgb,var(--ice) 50%,transparent),0 0 22px color-mix(in srgb,var(--ice) 42%,transparent)}
 .mic{display:grid;place-items:center;width:52px;height:50px;border:2px solid color-mix(in srgb,var(--ice) 55%,transparent);border-radius:12px;background:var(--box)}.mic:hover{border-color:var(--ice)}
 .mic.rec{border-color:var(--live);color:#ffc4de;box-shadow:0 0 24px color-mix(in srgb,var(--live) 75%,transparent);animation:pulse 1s infinite}
-.btn{height:50px;padding:0 22px;border-radius:12px}
+.btn{height:50px;padding:0 22px;border-radius:12px}.btn svg{display:none}
 /* files: a card for each one, above the input until it's sent and in the conversation after that */
 .files{display:flex;flex-wrap:wrap;gap:8px;max-height:106px;overflow-y:auto;margin:10px 0 0;padding:0;list-style:none;scrollbar-width:thin}
 .file{display:flex;align-items:center;gap:9px;width:228px;max-width:100%;height:49px;padding:0 0 0 6px;border:1px solid color-mix(in srgb,var(--ice) 45%,transparent);border-radius:11px;background:var(--box);font-size:13px;line-height:1.3;text-align:left}
@@ -178,7 +180,7 @@ p,h1,h2{margin:0}
 .msg .file.photo{width:auto;height:auto;padding:0;border:0;background:none}.msg .file.photo img{width:auto;height:auto;max-width:100%;max-height:170px;border-radius:9px}.msg .file.photo span{display:none}
 body.drop::before{content:"Drop your files to show them to Jarvis";position:fixed;inset:14px;z-index:95;display:grid;place-items:center;padding:24px;border:2px dashed var(--ice);border-radius:18px;background:rgba(0,0,0,.86);color:#fff;font:400 22px/1.4 var(--pixel);text-align:center;pointer-events:none}
 #vstat{position:absolute;left:0;right:0;bottom:100%;padding-bottom:8px;text-align:center;font:11px var(--pixel);color:#ffc4de}
-#vstat:empty{display:none}
+#vstat:empty{display:none}.gone~#vstat{bottom:calc(100% - 64px)}
 
 /* an open panel: the talk bar moves over with the network */
 @media(min-width:900px){.paneled .talk{left:calc((100vw - var(--pw) - 20px)/2);width:min(820px,calc(100vw - var(--pw) - 60px))}}
@@ -219,10 +221,11 @@ body.holo .pill b{text-shadow:-1px 0 rgba(255,80,90,.5),1px 0 rgba(90,210,255,.5
  .pill{gap:min(11px,2vw);padding:0 min(14px,2.3vw) 0 min(9px,2vw);font-size:11px}
  .node{padding:5px 9px 6px}.node b{font-size:11px;line-height:1.5}.node span{font-size:11px}
  .talk{width:calc(100vw - 20px);bottom:calc(10px + env(safe-area-inset-bottom))}
- .caption{gap:12px;min-height:60px;padding:11px 11px 11px 16px;border-radius:17px}
- .caption p{font-size:15px;max-height:6em}#history{align-self:center;padding:0 12px}#history svg{display:block}#history span{display:none}.wave{display:none}.wave.live,.wave.speak{display:flex;width:44px}.wave i:nth-child(n+13){display:none}
+ .caption{gap:12px;min-height:60px;padding:11px 5px 11px 16px;border-radius:17px}
+ .caption p{font-size:15px;max-height:6em}.wave{display:none}.wave.live,.wave.speak{display:flex;width:44px}.wave i:nth-child(n+13){display:none}
  .input{gap:7px}.mic{width:44px}.btn{padding:0 15px}.field{padding:0 12px}.file{width:calc(50% - 4px)}.msg .file{width:100%}
 }
+@media(max-width:479px){.input{gap:4px}.field{padding:0 10px}.btn{display:grid;place-items:center;width:44px;padding:0;flex-shrink:0}.btn svg{display:block}.btn span{display:none}}   /* an arrow, so there's room to type */
 @media(max-width:389px){.pill span{display:none}}   /* no room for Live next to the seconds */
 @media(max-width:359px){.node span{display:none}}   /* the smallest phones: names only, so the labels don't cover each other however you turn the network */
 @media(max-height:560px){.caption{min-height:52px;padding-top:8px;padding-bottom:8px}.caption p{max-height:2.8em;font-size:15px}.node span{display:none}}
