@@ -1,4 +1,4 @@
-# J.A.R.V.I.S.
+![J.A.R.V.I.S](https://socialify.git.ci/Nihar16/J.A.R.V.I.S/image?custom_description=Autonomous+AI+agent+for+full+computer+and+workflow+automation.+Operates+24%2F7+executing+parallel+multi-agent+tasks%2C+terminal+commands%2C+file+operations%2C+software+deployments%2C+and+tool+orchestration+&description=1&font=Source+Code+Pro&name=1&owner=1&pattern=Circuit+Board&theme=Dark)
 
 A personal AI assistant you can type or talk to. It runs on Windows, macOS and Linux, or always-on on a [Raspberry Pi](#8-always-on-raspberry-pi), has a [web dashboard](#9-web-dashboard) for any browser, and can use either brain:
 
