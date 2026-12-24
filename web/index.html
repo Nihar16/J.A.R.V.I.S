@@ -6,8 +6,8 @@
 <title>J.A.R.V.I.S UI</title>
 <link rel="preload" href="fonts/departure-mono.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="fonts/lexend.woff2" as="font" type="font/woff2" crossorigin>
-<!-- ?v=2: so a browser that saved the first dashboard doesn't use its old styles and script here -->
-<link rel="stylesheet" href="css/style.css?v=2">
+<!-- ?v=3: so a browser that saved an earlier dashboard doesn't use its old styles and scripts here -->
+<link rel="stylesheet" href="css/style.css?v=3">
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <meta name="theme-color" content="#070d24">
@@ -19,7 +19,7 @@
 <!-- The network behind everything, drawn by js/scene.js -->
 <canvas id="net" aria-hidden="true"></canvas>
 
-<!-- Boot screen: shown on load (turn off in Control > Boot screen). The regions grow out of the core as it runs. Click or press any key to skip. -->
+<!-- Boot screen: shown on every load and refresh (turn off in Control > Boot screen). The regions grow out of the core as it runs. Click or press any key to skip. -->
 <div id="boot" hidden aria-label="Jarvis is starting">
 <div class="bwrap">
 <h1>J.A.R.V.I.S</h1>
@@ -29,7 +29,7 @@
 <div class="bdone" id="bdone"></div>
 </div>
 </div>
-<script data-keep>(function(){var off=false;try{off=localStorage.getItem('jarvis-boot')==='off'}catch(e){}if(!off){document.getElementById('boot').hidden=false;document.documentElement.classList.add('booting')}var h=true;try{h=localStorage.getItem('jarvis-holo')!=='off'}catch(e){}if(h)document.body.classList.add('holo')})();</script>
+<script data-keep>(function(){var off=false;try{off=localStorage.getItem('jarvis-startup')==='off'}catch(e){}if(!off){document.getElementById('boot').hidden=false;document.documentElement.classList.add('booting')}var h=true;try{h=localStorage.getItem('jarvis-holo')!=='off'}catch(e){}if(h)document.body.classList.add('holo')})();</script>
 
 <header class="top">
 <p class="mark">J.A.R.V.I.S</p>
@@ -201,7 +201,8 @@
 </div>
 </aside>
 
-<!-- The talk bar: Jarvis's latest line, and where you type or speak. Messages go to the bot if js/config.js has apiUrl set; otherwise you get demo replies. -->
+<!-- The talk bar: Jarvis's latest line, and where you type or speak. Messages go to the bot if js/config.js has apiUrl set; otherwise you get demo replies.
+     Files come in with the paperclip, by dropping them anywhere on the page, or by pasting; #files shows the ones not sent yet. -->
 <section class="talk" aria-label="Talk to Jarvis">
 <div class="caption" id="caption">
 <div class="wave" id="wave" aria-hidden="true"></div>
@@ -210,7 +211,10 @@
 <p id="cap" aria-live="polite" hidden></p>
 <button type="button" id="history" data-open="talk" aria-label="Conversation"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Conversation</span></button>
 </div>
+<ul class="files" id="files" aria-label="Files to send" aria-live="polite" hidden></ul>
 <form class="input" id="cform" onsubmit="return false">
+<button type="button" id="clip" class="mic" aria-label="Add files" title="Add files"><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M20.5 11.5l-8.8 8.8a5.6 5.6 0 0 1-7.9-7.9l9-9a3.8 3.8 0 0 1 5.4 5.4l-9 8.9a1.9 1.9 0 0 1-2.7-2.7l8.2-8.2"/></svg></button>
+<input type="file" id="pick" multiple hidden>
 <input class="field" id="cin" type="text" autocomplete="off" aria-label="Message to Jarvis" placeholder="Ask Jarvis">
 <button type="button" id="mic" class="mic" aria-label="Voice input"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8"/></svg></button>
 <button type="submit" class="btn">Send</button>
@@ -220,7 +224,7 @@
 
 <script src="js/config.js"></script>
 <script src="js/data.js"></script>
-<script src="js/scene.js"></script>
-<script src="js/app.js?v=2"></script>
+<script src="js/scene.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
 </body>
 </html>

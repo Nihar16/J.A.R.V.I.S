@@ -27,15 +27,18 @@ def test_claude_gets_the_photo_before_the_question(claude):
     assert claude._user_message("thanks") == {"role": "user", "content": "thanks"}  # only sent once
 
 
-def test_claude_keeps_only_the_newest_photo(claude):
-    claude.attach([("image/jpeg", PHOTO)])
-    claude.messages.append(claude._user_message("first"))
-    claude.attach([("image/png", PHOTO)])
-    claude.messages.append(claude._user_message("second"))
-    first, second = claude.messages
-    assert [b["type"] for b in first["content"]] == ["text", "text"]
-    assert first["content"][0]["text"] == brains.EARLIER_PHOTO
-    assert second["content"][0]["source"]["media_type"] == "image/png"
+def test_claude_keeps_earlier_photos_until_there_is_no_room(claude, monkeypatch):
+    def send(kind, words):
+        claude.attach([(kind, PHOTO)])
+        claude.messages.append(claude._user_message(words))
+    send("image/jpeg", "first")
+    send("image/png", "second")
+    assert [m["content"][0]["type"] for m in claude.messages] == ["image", "image"]  # "which one is bigger?" works
+    monkeypatch.setattr(brains, "KEEP_BYTES", len(base64.b64encode(PHOTO)) * 2)
+    send("image/gif", "third")
+    first, second, third = (m["content"][0] for m in claude.messages)
+    assert first == {"type": "text", "text": brains.EARLIER_FILE}
+    assert second["source"]["media_type"] == "image/png" and third["source"]["media_type"] == "image/gif"
 
 
 def test_ollama_gets_images_and_keeps_only_the_newest():
@@ -45,7 +48,7 @@ def test_ollama_gets_images_and_keeps_only_the_newest():
     assert ollama.messages[0]["images"] == [base64.b64encode(PHOTO).decode()]
     ollama.attach([("image/jpeg", PHOTO)])
     ollama.messages.append(ollama._user_message("second"))
-    assert "images" not in ollama.messages[0] and ollama.messages[0]["content"].startswith(brains.EARLIER_PHOTO)
+    assert "images" not in ollama.messages[0] and ollama.messages[0]["content"].startswith(brains.EARLIER_FILE)
     assert ollama.messages[1]["images"]
 
 
@@ -130,4 +133,4 @@ def test_huge_image_file_is_refused_before_downloading():
 
 def test_a_command_caption_doesnt_leave_the_photo_for_the_next_message():
     bot = look({"photo": [{"file_id": "big", "file_size": 100}], "caption": "/memory"})
-    assert bot.brain.images == []
+    assert bot.brain.images == [] and bot.brain.seen == []

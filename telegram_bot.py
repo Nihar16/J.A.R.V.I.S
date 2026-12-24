@@ -280,7 +280,7 @@ class Chat:
             self.bot.send(self.id, self.answer(question))
         finally:
             if self.brain is not None:  # a "/command" caption didn't use it: don't send it with the next message
-                self.brain.images = []
+                self.brain.attach([])
 
     def answer(self, text):
         command = text.split()[0].split("@")[0].lower() if text.startswith("/") else ""

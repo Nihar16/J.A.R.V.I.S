@@ -9,7 +9,7 @@ A static web dashboard for Jarvis: plain HTML, CSS and JavaScript with no build 
 | `index.html` | The page layout. Each panel has a `<!-- SAMPLE DATA · ... -->` comment above it saying what to replace. |
 | `css/style.css` | All styles. Colours are in `:root` at the top. |
 | `js/scene.js` | The network: the core, the regions, the orbits and the camera. Plain WebGL2, no libraries. |
-| `js/app.js` | All behaviour: panels, clock, schedule countdown, chat, voice, approvals, switches, emergency stop, boot screen. |
+| `js/app.js` | All behaviour: panels, clock, schedule countdown, chat, files, voice, approvals, switches, emergency stop, boot screen. |
 | `js/config.js` | Your settings. Set `apiUrl` to connect the chat to your bot. |
 | `js/data.js` | The world map (every country) and a built-in headline snapshot used until live news arrives. |
 | `data/feeds.json` | One local news outlet per country. Edit this to add or change countries. |
@@ -27,7 +27,9 @@ From the repository's main folder (one level up), with your virtual environment 
 python webserver.py
 ```
 
-Then open http://localhost:8000. `webserver.py` serves this folder and answers the chat with Jarvis's brain. See the main README's "Web dashboard" section for using it from other devices.
+It opens http://localhost:8000. `webserver.py` serves this folder and answers the chat with Jarvis's brain. See the main README's "Web dashboard" section for using it from other devices.
+
+VS Code's Live Server only shows files, so it can't answer the chat, and it reloads the page whenever something in the folder changes. If you use it while you edit the page, run `python webserver.py` next to it: the page finds Jarvis on port 8000 of the same computer.
 
 To look at the page without a brain, run `python3 -m http.server 8080` in this folder instead and set `apiUrl: ""` in `js/config.js` for demo replies.
 
@@ -103,7 +105,15 @@ With `Accept: application/x-ndjson`, which the page sends, `webserver.py` answer
 {"reply": "Jarvis's answer"}
 ```
 
-Your own backend can send either one.
+Files go along in the same message, up to 10 of them and 20 MB together (`attachments.py` has the limits). Their contents are in Base64, and photos are made smaller in the browser first. `text` may be empty if there are files.
+
+```
+{"text": "Is this trip within my budget?", "files": [{"name": "trip.docx", "data": "UEsDBBQ..."}]}
+```
+
+`GET api/health` says whether Jarvis is there and how many bytes of files he takes: `{"ok": true, "brain": "claude", "model": "...", "files": 20000000}`. The page asks for it every minute, and every 5 seconds while he's away.
+
+Your own backend can send either kind of answer, and doesn't need a health page. To take files, it has to read `files`.
 
 If `JARVIS_WEB_TOKEN` is set, put the same value in `apiToken`; the page sends it as `Authorization: Bearer <token>`. Anyone who can load the page can read it, so only use it on a private network.
 

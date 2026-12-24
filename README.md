@@ -437,9 +437,10 @@ JARVIS_ROOM=kitchen
 A browser dashboard for Jarvis, in the `web/` folder. A glowing core floats in the middle of a living network, with one region for each thing Jarvis can do: calendar, inbox, smart home, music, memory, world, systems and approvals. It works on computers, tablets and phones, and can be installed like an app. It loads nothing from the internet.
 
 - **Ask him something** in the bar at the bottom, typed or spoken. When Jarvis checks your calendar, the calendar region lights up at that moment, so you can see what he's doing.
+- **Give him files:** use the paperclip, drop them anywhere on the page, or paste a screenshot, then ask about them: *"Is this trip within my budget?"* He reads photos, PDFs, Word, Excel, PowerPoint and LibreOffice files, text of any kind and recordings, up to 10 files and 20 MB per message. You can keep asking about them for the rest of the conversation. They aren't saved, but with Claude they're sent to Anthropic, like your messages.
 - **Click a region** to fly to it. Its panel opens with quick questions to ask, and the schedule, world news map, system resources, approvals and so on. Escape or the cross takes you back.
 - **Look around:** drag to turn the network, scroll or pinch to zoom.
-- **Control** (top right) has the emergency stop, the voice, the colour of the core, and switches for the boot screen and the holographic look.
+- **Control** (top right) has the emergency stop, the voice, the colour of the core, hands-free listening, and switches for the boot screen (on every load and refresh) and the holographic look.
 
 Start it from the `jarvis` folder, with your virtual environment active:
 
@@ -447,7 +448,19 @@ Start it from the `jarvis` folder, with your virtual environment active:
 python webserver.py
 ```
 
-Then open http://localhost:8000. The chat uses the same brain, tools and memory as `jarvis.py`.
+It opens http://localhost:8000 in your browser (add `--no-browser` if you'd rather do that yourself). The chat uses the same brain, tools and memory as `jarvis.py`. Keep that window open: closing it stops Jarvis, and the page then says he isn't running and reconnects by itself once he is.
+
+**Use that address, not an editor's preview.** VS Code's Live Server can show the page, but it can't answer you (that's what "HTTP 405" meant). If you use it anyway, the page looks for Jarvis on port 8000 of the same computer.
+
+**If the page says it's two versions at once,** a Git conflict in `web/index.html` was settled by keeping both sides. These two commands put the `web/` folder back the way it is on GitHub, so copy anything you changed in there yourself first:
+
+```bash
+git fetch origin
+```
+
+```bash
+git checkout origin/main -- web
+```
 
 To use it from your phone or another computer on your network, set a token first, then listen on all addresses. On macOS / Linux:
 
@@ -463,7 +476,9 @@ On Windows use `set JARVIS_WEB_TOKEN=pick-a-long-random-phrase` instead of `expo
 
 **Safety:** nobody can type "y" in a browser tab, so actions that need approval on the keyboard, such as terminal commands, are refused, the same as in always-on mode.
 
-**Voice in the browser:** the mic uses Chrome's or Edge's own speech recognition and only works on `localhost` or `https://`. Spoken replies use the browser's voices, or Piper with the Docker setup.
+**Voice in the browser:** the mic uses Chrome's or Edge's own speech recognition and only works on `localhost` or `https://`. Choose **Allow** when the browser asks for the microphone. Spoken replies use the browser's voices, or Piper with the Docker setup.
+
+**Files need a few extras:** recordings are written down with Whisper, so install `requirements-voice.txt`. With Ollama, PDFs need `pip install pypdf`, and photos a model that can see (see [Telegram](#12-text-jarvis-from-your-phone-telegram)). With Claude, both work as they are.
 
 **Docker (live news, real system stats, Piper voice):** the `web/` folder also has a Docker setup for a home server. Run `python webserver.py --host 0.0.0.0` on that server, then `docker compose up -d --build` inside `web/`, and open `http://<server-ip>:8080`. See [web/README.md](web/README.md).
 
@@ -655,6 +670,7 @@ They also run on Windows, macOS and Linux for every pull request (see `.github/w
 | `JARVIS_EFFORT` | `low` | How hard Claude thinks: `low` (fast) / `medium` / `high` |
 | `JARVIS_OLLAMA_MODEL` | `llama3.1:8b` | Local model to use |
 | `OLLAMA_HOST` | `http://localhost:11434` | Where Ollama is running |
+| `JARVIS_OLLAMA_CONTEXT` | `16384` | How many tokens Ollama may read at once when you give it files. More fits longer files, but needs more memory |
 | `HA_URL` | *(off)* | Home Assistant address, or `demo` |
 | `HA_TOKEN` | *(none)* | Home Assistant long-lived access token |
 | `JARVIS_GOOGLE` | *(off)* | Set to `demo` for the pretend calendar and inbox |
@@ -743,6 +759,7 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `approval.py`: approving risky actions with a spoken PIN.
 - `discord_bot.py`: answers you on Discord, with the PIN in a private pop-up.
 - `webserver.py`: serves the web dashboard and answers its chat with the same brain.
+- `attachments.py`: reads the files you give Jarvis: photos, PDFs, Office files, text and recordings.
 - `telegram_bot.py`: answers your Telegram messages with the same brain and tools.
 - `voicenotes.py`: understands Telegram voice messages and makes voice-note replies.
 - `web/`: the web dashboard (plain HTML, CSS and JavaScript) and its Docker setup.

@@ -14,13 +14,15 @@
  * Slow computers get a simpler picture by themselves (see QUALITY). Without WebGL2 a flat version is drawn. */
 (function(){
 'use strict';
+if(window.NET)return;                                       // already drawn
 var PLACE={approvals:[127,.99,.36],memory:[79,.96,-.30],home:[28,1.0,.12],music:[-19,1.03,.40],inbox:[-61,1.0,.20],calendar:[-119,1.0,.38],systems:[-161,1.03,-.16],world:[164,.98,.28]};
 // how sharp the picture is, and whether it glows; steps down by itself when frames take too long
 var QUALITY=[{dpr:1,bloom:false},{dpr:1.25,bloom:true},{dpr:2,bloom:true}];
 var CAM=2.6,HALF=1.6,TAU=Math.PI*2,MAXSAT=6;   // camera distance, and half the screen's height in scene units
 var cv=document.getElementById('net'),still=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+var dark=document.documentElement.classList.contains('booting')?0:1;   // 0: js/app.js grows it all during the boot screen
 var nodes=[].slice.call(document.querySelectorAll('.node')).filter(function(b){return PLACE[b.dataset.open]});
-var reg=nodes.map(function(b){var p=PLACE[b.dataset.open],a=p[0]*Math.PI/180;return{id:b.dataset.open,el:b,u:[Math.cos(a)*p[1],Math.sin(a)*p[1],p[2]],c:hex(getComputedStyle(b).getPropertyValue('--c')),open:1,want:1,light:1,act:0,until:0,hover:false,seen:1,spin:0,dir:p[0]%2?1:-1,w:0,h:0,dx:0,dy:0,C:[0,0,0]}});
+var reg=nodes.map(function(b){var p=PLACE[b.dataset.open],a=p[0]*Math.PI/180;return{id:b.dataset.open,el:b,u:[Math.cos(a)*p[1],Math.sin(a)*p[1],p[2]],c:hex(getComputedStyle(b).getPropertyValue('--c')),open:dark,want:dark,light:1,act:0,until:0,hover:false,seen:1,spin:0,dir:p[0]%2?1:-1,w:0,h:0,dx:0,dy:0,C:[0,0,0]}});
 function hex(v){v=(v||'').trim();if(v[0]!=='#')return[1,1,1];if(v.length===4)v='#'+v[1]+v[1]+v[2]+v[2]+v[3]+v[3];var n=parseInt(v.slice(1),16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
 function find(id){for(var i=0;i<reg.length;i++)if(reg[i].id===id)return reg[i];return null}
 
@@ -48,7 +50,7 @@ for(i=0;i<620;i++){var g=unit(),b=Math.pow(rnd(),6);stars.push([g[0]*7,g[1]*7,g[
 
 /* ---- STATE ---- */
 var W=0,H=0,ppu=1,cur=null,goal=null,focus=null,free={x:0,y:0},time=0,last=0,yaw=0,pitch=0,rot=[1,0,0,0,1,0,0,0,1],ptr=[0,0],drag=[0,0],vel=[0,0],userZoom=1,held=null;
-var busy=0,mood=0,listen=0,level=0,halted=false,halt=0,ignite=1,igniteTo=1,glare=1,tintA=[1,.54,.24],tintB=[1,.82,.69],trail=[.49,1,.35],sats=[],frames=0,sum=0,q=2,dirty=true;
+var busy=0,mood=0,listen=0,level=0,halted=false,halt=0,ignite=dark||.08,igniteTo=ignite,glare=1,tintA=[1,.54,.24],tintB=[1,.82,.69],trail=[.49,1,.35],sats=[],frames=0,sum=0,q=2,dirty=true;
 var topbar=document.querySelector('.top'),talk=document.querySelector('.talk'),panel=document.getElementById('panel');
 
 var area={t:0,b:0,r:0};
