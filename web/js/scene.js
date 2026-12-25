@@ -16,7 +16,7 @@
 (function(){
 'use strict';
 if(window.NET)return;                                       // already drawn
-var PLACE={memory:[90,.96,-.30],approvals:[126,.99,.36],world:[162,.98,.28],systems:[-162,1.03,-.16],calendar:[-126,1.0,.38],business:[-90,1.08,.08],inbox:[-54,1.0,.20],music:[-18,1.03,.40],health:[18,1.02,-.22],home:[54,1.0,.12]};
+var PLACE={memory:[98,.96,-.30],approvals:[126,.99,.36],world:[162,.98,.28],systems:[-162,1.03,-.16],calendar:[-126,1.0,.38],business:[-90,1.08,.08],inbox:[-54,1.0,.20],music:[-12,1.03,.40],health:[68,1.02,-.10],home:[36,1.0,.12]};
 // how sharp the picture is, and whether it glows; steps down by itself when frames take too long
 var QUALITY=[{dpr:1,bloom:false},{dpr:1.25,bloom:true},{dpr:2,bloom:true}];
 var CAM=2.6,HALF=1.6,TAU=Math.PI*2,MAXSAT=6;   // camera distance, and half the screen's height in scene units
