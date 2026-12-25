@@ -7,6 +7,7 @@
  *   NET.waiting(n)      one satellite for each thing waiting for your OK
  *   NET.halt(on)        the emergency stop freezes everything
  *   NET.tint(a,b)       colours of the core, from the palette
+ *   NET.form(f)         'brain' or 'man': which shape the core takes
  * window.JV_LEVEL (0..1, how loud you or Jarvis are) makes the brain swell and fire faster.
  *
  * Regions are the <button class="node" data-open="..."> labels in index.html; their --c is the region's colour.
@@ -121,6 +122,85 @@ var folds=[],shell=[],neurons=[],links=[],sparks=[],MAXSPARK=420;
   for(var k=1;k<=3;k++)if(near[k][0]<.42)link(i,near[k][1]);if(rnd()<.06)link(i,near[8+Math.floor(rnd()*20)][1])});
 })();
 
+/* ---- MAN ---- the other form Jarvis can take: a man seen from the chest up, faceless, drawn in flowing lines of light over a dark body,
+ * like a figure made of glowing threads. Built once from a smooth shape (a distance field), so the lines can run over it anywhere.
+ * Same units as the brain; y up, the face looks at you (+z). Neurons fire over him the same way */
+var MAN={folds:[],glitter:[],shell:[],neurons:[],links:[],lines:[],built:false};
+function buildMan(){if(MAN.built)return;MAN.built=true;seed=29;   // only worked out the first time he is chosen
+ var S=1.2;                                                  // the whole figure, scaled to sit where the brain does
+ function cl(v,a,b){return v<a?a:v>b?b:v}
+ function sm(a,b,k){var h=Math.max(k-Math.abs(a-b),0)/k;return Math.min(a,b)-h*h*k*.25}
+ function ell(x,y,z,c,r){var a=(x-c[0])/r[0],b=(y-c[1])/r[1],d=(z-c[2])/r[2],k0=Math.sqrt(a*a+b*b+d*d),k1=Math.sqrt(a*a/(r[0]*r[0])+b*b/(r[1]*r[1])+d*d/(r[2]*r[2]));return k0*(k0-1)/(k1||1e-6)}
+ function cap(x,y,z,a,b,ra,rb){var bx=b[0]-a[0],by=b[1]-a[1],bz=b[2]-a[2],px=x-a[0],py=y-a[1],pz=z-a[2],h=cl((px*bx+py*by+pz*bz)/(bx*bx+by*by+bz*bz),0,1);return Math.hypot(px-bx*h,py-by*h,pz-bz*h)-(ra+(rb-ra)*h)}
+ // the shape: a man's head with a square jaw and short hair, a strong neck, broad shoulders and chest, and the tops of his arms
+ function sdf(x,y,z){var ax=Math.abs(x),d;
+  d=sm(ell(x,y,z,[0,.70,0],[.148,.20,.178]),ell(x,y,z,[0,.745,-.035],[.152,.17,.168]),.06);   // face and skull
+  d=sm(d,ell(x,y,z,[0,.565,.03],[.122,.10,.135]),.07);                                        // jaw
+  d=sm(d,ell(x,y,z,[0,.49,.085],[.068,.042,.058]),.05);                                       // chin
+  d=sm(d,ell(x,y,z,[0,.655,.175],[.022,.06,.03]),.025);                                       // the line of the nose
+  d=sm(d,ell(ax,y,z,[.148,.655,-.005],[.026,.052,.034]),.02);                                 // ears
+  d=sm(d,cap(x,y,z,[0,.57,-.035],[0,.30,-.005],.088,.102),.05);                               // neck
+  d=sm(d,cap(ax,y,z,[.04,.42,-.05],[.32,.245,-.035],.055,.068),.09);                           // the slope from neck to shoulder
+  d=sm(d,ell(x,y,z,[0,-.01,.005],[.43,.25,.215]),.12);                                         // chest
+  d=sm(d,ell(x,y,z,[0,-.30,-.005],[.405,.66,.215]),.14);                                      // body
+  d=sm(d,ell(ax,y,z,[.165,.035,.095],[.165,.118,.10]),.07);                                   // pecs
+  d=sm(d,ell(ax,y,z,[.455,.135,-.005],[.14,.14,.13]),.08);                                    // shoulders
+  d=sm(d,cap(ax,y,z,[.48,.10,-.01],[.55,-.70,-.045],.108,.088),.05);                         // arms
+  return Math.max(d,-1.06-y)}
+ function grad(x,y,z){var e=.002,g=[sdf(x+e,y,z)-sdf(x-e,y,z),sdf(x,y+e,z)-sdf(x,y-e,z),sdf(x,y,z+e)-sdf(x,y,z-e)],l=Math.hypot(g[0],g[1],g[2])||1;return[g[0]/l,g[1]/l,g[2]/l]}
+ // the flowing lines are where these fields pass whole numbers: each part of him has its own, so they follow his shape
+ function part(x,y,z){var ax=Math.abs(x);if(y>.50)return'head';if(ax>.43&&y<.10)return'arm';if(y>.27&&ax<.15)return'neck';return'body'}
+ var FAM={
+  head:[function(x,y,z){var hair=y>.79-.23*(1-cl(z/.14,0,1));return hair?Math.atan2(x,y-.42)*17:NaN},
+        function(x,y,z){var r=Math.hypot(x/.118,(y-.625)/.165);return z>-.02&&r>.62&&r<1.32?r*5.2:NaN}],
+  neck:[function(x,y,z){return x/(.1+(.5-y)*.25)*3.4}],
+  body:[function(x,y,z){var ax=Math.abs(x);return z>.04?(y-1.7*Math.pow(ax,1.12)+.16*Math.exp(-(ax-.17)*(ax-.17)/.014-(y-.02)*(y-.02)/.010))*17:NaN},   // over the chest: a V down to the breastbone, swept round the pecs
+        function(x,y,z){var ax=Math.abs(x);return z<.10?Math.atan2(x,z+.12)*(1.25-.25*y)*6:NaN}],                                                       // round the sides and back: running down
+  arm:[function(x,y,z){var ax=Math.abs(x),cx=.49+(.13-y)/.83*.065;return Math.atan2(z+.02,ax-cx)*2.2}]};
+ var WID={head:[3.6,4],neck:[3.4],body:[4.6,3],arm:[3]};
+ function bright(L){var h=Math.sin(L*127.1+311.7)*43758.5453;h-=Math.floor(h);return .25+.75*h*h}   // some threads shine, most are faint
+ function near1(v){if(v!==v)return 0;var f=Math.abs(v-Math.round(v))*2;return Math.pow(1-f,6)}
+ // the body: marching tetrahedra through the field, each triangle turned to face outwards
+ var X0=-.74,Y0=-1.1,Z0=-.36,D=.028,NX=54,NY=76,NZ=27,V=new Float32Array((NX+1)*(NY+1)*(NZ+1)),tris=[];
+ function vi(i,j,k){return(k*(NY+1)+j)*(NX+1)+i}
+ function gg(i,j,k){function at(a,b,c){return V[vi(cl(a,0,NX),cl(b,0,NY),cl(c,0,NZ))]}return[at(i+1,j,k)-at(i-1,j,k),at(i,j+1,k)-at(i,j-1,k),at(i,j,k+1)-at(i,j,k-1)]}   // which way is out, from the grid
+ for(var k=0;k<=NZ;k++)for(var j=0;j<=NY;j++)for(var i=0;i<=NX;i++)V[vi(i,j,k)]=sdf(X0+i*D,Y0+j*D,Z0+k*D);
+ var CO=[[0,0,0],[1,0,0],[1,1,0],[0,1,0],[0,0,1],[1,0,1],[1,1,1],[0,1,1]],TET=[[0,5,1,6],[0,1,2,6],[0,2,3,6],[0,3,7,6],[0,7,4,6],[0,4,5,6]];
+ for(k=0;k<NZ;k++)for(j=0;j<NY;j++)for(i=0;i<NX;i++){
+  var cv=CO.map(function(o){return V[vi(i+o[0],j+o[1],k+o[2])]}),neg=0;for(var c=0;c<8;c++)if(cv[c]<0)neg++;if(!neg||neg===8)continue;
+  var cp=CO.map(function(o){var a=i+o[0],b=j+o[1],c=k+o[2];return[X0+a*D,Y0+b*D,Z0+c*D,gg(a,b,c)]});
+  TET.forEach(function(t){var inn=[],out=[];t.forEach(function(c){(cv[c]<0?inn:out).push(c)});if(!inn.length||!out.length)return;
+   function cut(a,b){var s=cv[a]/(cv[a]-cv[b]),p=cp[a],q=cp[b];var n=[0,1,2].map(function(i){return p[3][i]+(q[3][i]-p[3][i])*s}),l=Math.hypot(n[0],n[1],n[2])||1;return[p[0]+(q[0]-p[0])*s,p[1]+(q[1]-p[1])*s,p[2]+(q[2]-p[2])*s,n[0]/l,n[1]/l,n[2]/l]}
+   if(inn.length===1)tris.push([cut(inn[0],out[0]),cut(inn[0],out[1]),cut(inn[0],out[2])]);
+   else if(inn.length===3)tris.push([cut(out[0],inn[0]),cut(out[0],inn[1]),cut(out[0],inn[2])]);
+   else{var a=cut(inn[0],out[0]),b=cut(inn[0],out[1]),e=cut(inn[1],out[1]),f=cut(inn[1],out[0]);tris.push([a,b,e]);tris.push([a,e,f])}})}
+ var area=[],total=0;
+ tris.forEach(function(t){var a=t[0],b=t[1],c=t[2],u=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],v=[c[0]-a[0],c[1]-a[1],c[2]-a[2]],n=[u[1]*v[2]-u[2]*v[1],u[2]*v[0]-u[0]*v[2],u[0]*v[1]-u[1]*v[0]],
+   m=[(a[0]+b[0]+c[0])/3,(a[1]+b[1]+c[1])/3,(a[2]+b[2]+c[2])/3],g=[a[3]+b[3]+c[3],a[4]+b[4]+c[4],a[5]+b[5]+c[5]],A=Math.hypot(n[0],n[1],n[2])/2;
+  if(n[0]*g[0]+n[1]*g[1]+n[2]*g[2]<0){t[1]=c;t[2]=b}
+  total+=A;area.push(total);
+  t.forEach(function(p){MAN.shell.push([p[0]*S,p[1]*S,p[2]*S,p[3],p[4],p[5]])});
+  // the lines through this triangle
+  var pa=part(m[0],m[1],m[2]);FAM[pa].forEach(function(F,fi){var val=t.map(function(p){return F(p[0],p[1],p[2])});if(val.some(function(v){return v!==v}))return;
+   var lo=Math.ceil(Math.min(val[0],val[1],val[2])),hi=Math.floor(Math.max(val[0],val[1],val[2]));
+   for(var L=lo;L<=hi;L++){var pts=[];for(var e=0;e<3;e++){var p=t[e],q=t[(e+1)%3],va=val[e],vb=val[(e+1)%3];if((va<L)!==(vb<L)){var s=(L-va)/(vb-va);pts.push([(p[0]+(q[0]-p[0])*s)*S,(p[1]+(q[1]-p[1])*s)*S,(p[2]+(q[2]-p[2])*s)*S])}}
+    if(pts.length===2)MAN.folds.push(pts[0].concat(pts[1],WID[pa][fi]*bright(L+fi*31)*1.6,[g[0]/3,g[1]/3,g[2]/3]))}})});
+ // the dust: thickest along the lines
+ function pick(){var r=rnd()*total,lo=0,hi=area.length-1;while(lo<hi){var mid=lo+hi>>1;if(area[mid]<r)lo=mid+1;else hi=mid}var t=tris[lo],a=rnd(),b=rnd();if(a+b>1){a=1-a;b=1-b}
+  return[0,1,2].map(function(i){return t[0][i]+(t[1][i]-t[0][i])*a+(t[2][i]-t[0][i])*b})}
+ for(var tries=0;MAN.glitter.length<22000&&tries<300000;tries++){var p=pick(),pa=part(p[0],p[1],p[2]),best=0;
+  FAM[pa].forEach(function(F){best=Math.max(best,near1(F(p[0],p[1],p[2])))});if(rnd()>.03+.97*best*best)continue;
+  var g=grad(p[0],p[1],p[2]);MAN.glitter.push([(p[0]+g[0]*.004)*S,(p[1]+g[1]*.004)*S,(p[2]+g[2]*.004)*S].concat(g,rnd(),Math.pow(rnd(),3)))}
+ // neurons scattered over him, each reaching its nearest few
+ for(i=0;i<460;i++){p=pick();if(p[1]<-.85){i--;continue}MAN.neurons.push({p:[p[0]*S,p[1]*S,p[2]*S],n:grad(p[0],p[1],p[2]),v:0,f:0,rest:0,next:[]})}
+ var N=MAN.neurons,seen={};function d2(a,b){return Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1],a.p[2]-b.p[2])}
+ N.forEach(function(n,i){var near=N.map(function(m,j){return[d2(n,m),j]}).sort(function(a,b){return a[0]-b[0]});
+  for(var k=1;k<=3;k++){var j=near[k][1],key=i<j?i+'-'+j:j+'-'+i;if(near[k][0]<.3&&!seen[key]){seen[key]=1;MAN.links.push({a:i,b:j});MAN.lines.push(n.p.concat(N[j].p,1));n.next.push(j);N[j].next.push(i)}}});
+}
+
+/* Which one Jarvis is: 'brain' or 'man', from NET.form. Both take the palette colour and change colour with his mood */
+var FORM='brain',BRAIN={neurons:neurons};
+
 /* ---- STATE ---- */
 var W=0,H=0,ppu=1,cur=null,goal=null,focus=null,free={x:0,y:0},time=0,last=0,yaw=0,pitch=0,rot=[1,0,0,0,1,0,0,0,1],ptr=[0,0],userZoom=1,held=null;
 var busy=0,mood=0,listen=0,level=0,halted=false,halt=0,ignite=dark||.08,igniteTo=ignite,glare=1,tintA=[1,.48,.12],tintB=[1,.82,.54],tintE=[1,.12,.31],trail=[.30,1,.37],sats=[],frames=0,sum=0,q=2,dirty=true;
@@ -227,6 +307,7 @@ var COMMON=HEAD+'uniform mat3 uRot;uniform float uT,uBlob,uZoom,uPx,uIgnite,uBus
 +'float side(vec3 o){return dot(o,vec3(.33,.36,.16))+.08*sin(uT*.35+o.x*2.);}\n'          // a region shimmers from one side to the other, like oil on water
 +'float near(float z){return 1.-smoothstep(CAM-1.1,CAM-.3,z);}\n'                        // fades out what comes right up to the camera
 +'float deep(float z){return clamp(.62+z*.55,.22,1.15)*near(z);}\n'
++'uniform vec3 uFade;float low(float y){return 1.-uFade.x*(1.-smoothstep(uFade.y,uFade.z,y));}\n'   // the man fades out below his chest, like a bust
 +'uniform float uBr;vec3 brain(vec3 p){return uRot*p*uBr*uZoom+vec3(uShift,0.);}\n'          // a point of the brain, in brain units, on the screen
 +'vec3 tether(vec3 n,vec3 ctrl,float t){vec3 a=vec3(uShift,0.),m=mix(a,n,.55)+uRot*ctrl*uZoom;return mix(mix(a,m,t),mix(m,n,t),t);}\n';
 // a line is a thin ribbon facing you, soft at the edges, so it is the same width on every screen
@@ -262,13 +343,13 @@ var P={
   +'float a=.94*uIgnite;o=vec4(c*a,a);}'},
  glitter:{n:8,at:[['iP',3],['iN',3],['iS',2]],mode:'point',data:glitter,fs:DOT,vs:'in vec3 iP,iN;in vec2 iS;uniform vec3 uBrain;void main(){vec3 p=brain(iP);gl_Position=eye(p);float face=smoothstep(-.25,.30,(uRot*iN).z);'
   +'float tw=pow(.5+.5*sin(uT*(.8+iS.x*2.6)+iS.x*60.),5.),wave=.55+.45*sin(dot(iP,vec3(2.6,1.4,.9))*3.5-uT*1.3);'      // each twinkles at its own pace, and slow waves of light pass over
-  +'gl_PointSize=(1.5+iS.y*2.8+tw*1.4)*uPx*mix(1.,uZoom,.5)*CAM/max(CAM-p.z,.5);vC=mix(uBrain,vec3(1.),.30+.45*tw);vA=(.38+.9*tw)*wave*(.30+.70*face)*deep(p.z)*uIgnite*(1.+uBusy*.3);}'},
+  +'gl_PointSize=(1.5+iS.y*2.8+tw*1.4)*uPx*mix(1.,uZoom,.5)*CAM/max(CAM-p.z,.5);vC=mix(uBrain,vec3(1.),.30+.45*tw);vA=low(iP.y)*(.38+.9*tw)*wave*(.30+.70*face)*deep(p.z)*uIgnite*(1.+uBusy*.3);}'},
  folds:{n:10,at:[['iA',3],['iB',3],['iW',1],['iN',3]],mode:'line',data:folds,fs:INK,vs:LINE+'in vec3 iA,iB,iN;in float iW;uniform vec3 uB,uA,uBrain;void main(){vec3 a=brain(iA),b=brain(iB);line(a,b,1.25);vec3 m=mix(iA,iB,aQ.x);float z=(uRot*iN).z,face=.10+.90*smoothstep(-.30,.35,z)+.9*pow(1.-abs(z),4.);'
-  +'vC=mix(uBrain,vec3(.8,.95,1.),.25+.2*sin(m.x*3.+m.y*2.+uT*.4));vA=iW*.16*face*deep(mix(a.z,b.z,.5))*uIgnite*(1.+uBusy*.25);}'},
- links:{n:7,at:[['iA',3],['iB',3],['iW',1]],mode:'line',data:links.map(function(l){return neurons[l.a].p.concat(neurons[l.b].p,1)}),fs:INK,vs:LINE+'in vec3 iA,iB;in float iW;uniform vec3 uBrain;void main(){vec3 a=brain(iA),b=brain(iB);line(a,b,.85);vC=mix(uBrain,vec3(1.),.6);vA=.18*deep(mix(a.z,b.z,.5))*smoothstep(-.1,.25,mix(a.z,b.z,.5)-uShift.x*0.)*uIgnite;}'},
- neurons:{n:5,at:[['iP',4],['iF',1]],mode:'point',data:null,max:neurons.length,fs:DOT,vs:'in vec4 iP;in float iF;uniform vec3 uBrain;void main(){vec3 p=brain(iP.xyz);gl_Position=eye(p);float f=iP.w;gl_PointSize=(3.+f*18.)*uPx*mix(1.,uZoom,.5)*CAM/max(CAM-p.z,.5);'
-  +'vC=mix(uBrain,vec3(1.),.45+f*.5);vA=(.40+f*2.6)*(.25+.75*iF)*deep(p.z)*uIgnite;}'},
- sparks:{n:4,at:[['iP',4]],mode:'point',data:null,max:MAXSPARK*3,fs:DOT,vs:'in vec4 iP;uniform vec3 uBrain;void main(){vec3 p=brain(iP.xyz);gl_Position=eye(p);gl_PointSize=(2.+5.*iP.w)*uPx*mix(1.,uZoom,.5)*CAM/max(CAM-p.z,.5);vC=mix(uBrain,vec3(1.),.55);vA=iP.w*1.6*deep(p.z)*uIgnite;}'},
+  +'vC=mix(uBrain,vec3(.8,.95,1.),.25+.2*sin(m.x*3.+m.y*2.+uT*.4));vA=low(m.y)*iW*.16*face*deep(mix(a.z,b.z,.5))*uIgnite*(1.+uBusy*.25);}'},
+ links:{n:7,at:[['iA',3],['iB',3],['iW',1]],mode:'line',data:links.map(function(l){return neurons[l.a].p.concat(neurons[l.b].p,1)}),fs:INK,vs:LINE+'in vec3 iA,iB;in float iW;uniform vec3 uBrain;void main(){vec3 a=brain(iA),b=brain(iB);line(a,b,.85);vC=mix(uBrain,vec3(1.),.6);vA=low(mix(iA.y,iB.y,aQ.x))*.18*deep(mix(a.z,b.z,.5))*smoothstep(-.1,.25,mix(a.z,b.z,.5)-uShift.x*0.)*uIgnite;}'},
+ neurons:{n:5,at:[['iP',4],['iF',1]],mode:'point',data:null,max:Math.max(neurons.length,600),fs:DOT,vs:'in vec4 iP;in float iF;uniform vec3 uBrain;void main(){vec3 p=brain(iP.xyz);gl_Position=eye(p);float f=iP.w;gl_PointSize=(3.+f*18.)*uPx*mix(1.,uZoom,.5)*CAM/max(CAM-p.z,.5);'
+  +'vC=mix(uBrain,vec3(1.),.45+f*.5);vA=low(iP.y)*(.40+f*2.6)*(.25+.75*iF)*deep(p.z)*uIgnite;}'},
+ sparks:{n:4,at:[['iP',4]],mode:'point',data:null,max:MAXSPARK*3,fs:DOT,vs:'in vec4 iP;uniform vec3 uBrain;void main(){vec3 p=brain(iP.xyz);gl_Position=eye(p);gl_PointSize=(2.+5.*iP.w)*uPx*mix(1.,uZoom,.5)*CAM/max(CAM-p.z,.5);vC=mix(uBrain,vec3(1.),.55);vA=low(iP.y)*iP.w*1.6*deep(p.z)*uIgnite;}'},
  core:{n:0,at:[],mode:'quad',vs:'in vec2 aQ;out vec2 vP;uniform float uR;void main(){vP=vec2(aQ.x*2.-1.,aQ.y);vec3 p=vec3(uShift,0.)+vec3(vP*uR,0.);gl_Position=eye(p);vC=vec3(0.);vA=1.;}',
   fs:'in vec2 vP;in vec3 vC;in float vA;out vec4 o;uniform float uT,uIgnite,uLevel,uBusy;uniform vec3 uA,uB,uE;float h(float n){return fract(sin(n)*43758.5453);}float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h(i),h(i+1.),f);}'
   +'void main(){float r=length(vP);if(r>1.)discard;float a=atan(vP.y,vP.x)/6.2832+.5,L=uLevel*.9+uBusy*.18;'
@@ -278,6 +359,14 @@ var P={
   // white-hot in the middle, then uB, uA and uE, and then nothing at all
   +'vec3 c=vec3(1.,.98,.95)*hot+mix(uB,vec3(1.),.15)*near+mix(uA,uB,.12)*mid+uE*wide+mix(uA,uB,n1(a*9.)*.8)*s*exp(-r*8.5)*(.46+.5*L);o=vec4(c*uIgnite*edge*(1.+L*.5),0.);}'}
 };
+// the man: the brain's lines, dust and links over a body of his own, smooth and dark, with a glowing outline
+P.mfolds={n:10,at:P.folds.at,mode:'line',data:MAN.folds,fs:INK,vs:P.folds.vs};
+P.mglitter={n:8,at:P.glitter.at,mode:'point',data:MAN.glitter,fs:DOT,vs:P.glitter.vs};
+P.mlinks={n:7,at:P.links.at,mode:'line',data:MAN.lines,fs:INK,vs:P.links.vs};
+P.mshell={n:6,at:[['iP',3],['iN',3]],mode:'tris',data:MAN.shell,vs:'in vec3 iP,iN;out vec3 vN;out float vY;void main(){vec3 p=brain(iP);gl_Position=eye(p);vN=uRot*iN;vY=iP.y;vC=vec3(0.);vA=1.;}',
+ fs:'in vec3 vN;in float vY;in vec3 vC;in float vA;out vec4 o;uniform vec3 uBrain,uFade;uniform float uIgnite;void main(){vec3 n=normalize(vN);float rim=pow(1.-abs(n.z),2.2),lit=max(dot(n,normalize(vec3(-.3,.5,.8))),0.);'
+ +'vec3 c=uBrain*(.015+.10*lit*lit)+mix(uBrain,vec3(1.),.3)*rim*rim*1.6;float a=.94*uIgnite*(1.-uFade.x*(1.-smoothstep(uFade.y,uFade.z,vY)));o=vec4(c*a,a);}'};
+var MANLOW=[-1.2,-.62];                                     // where he fades out at the bottom
 var SCREEN='#version 300 es\nin vec2 aQ;out vec2 vU;void main(){vU=vec2(aQ.x,aQ.y*.5+.5);gl_Position=vec4(aQ.x*2.-1.,aQ.y,0.,1.);}';
 // BLACK is really black: an OLED screen switches those pixels off. The last faint haze of a glow goes to nothing, and the grain that hides
 // steps in it is too fine to light a black pixel. Colours stay full where the light is strong instead of turning milky
@@ -299,10 +388,11 @@ function setup(){
  vq=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vq);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,-1,1,-1,0,1,1,1]),gl.STATIC_DRAW);
  Object.keys(P).forEach(function(k){var d=P[k],g=G[k]=build(COMMON+d.vs,HEAD+d.fs);g.vao=gl.createVertexArray();gl.bindVertexArray(g.vao);
   var q=gl.getAttribLocation(g.p,'aQ');if(q>=0){gl.bindBuffer(gl.ARRAY_BUFFER,vq);gl.enableVertexAttribArray(q);gl.vertexAttribPointer(q,2,gl.FLOAT,false,0,0)}
-  if(d.at.length){g.buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);if(d.data){var flat=new Float32Array(d.data.length*d.n);d.data.forEach(function(r,i){flat.set(r,i*d.n)});gl.bufferData(gl.ARRAY_BUFFER,flat,gl.STATIC_DRAW);g.count=d.data.length}else gl.bufferData(gl.ARRAY_BUFFER,(d.max||MAXSAT)*d.n*4,gl.DYNAMIC_DRAW);
+  if(d.at.length){g.buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);if(d.data)fill(k);else gl.bufferData(gl.ARRAY_BUFFER,(d.max||MAXSAT)*d.n*4,gl.DYNAMIC_DRAW);
    var off=0;d.at.forEach(function(a){var l=gl.getAttribLocation(g.p,a[0]);if(l>=0){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,a[1],gl.FLOAT,false,d.n*4,off);if(d.mode==='line')gl.vertexAttribDivisor(l,1)}off+=a[1]*4})}});
  Object.keys(FX).forEach(function(k){var g=F[k]=build(SCREEN,FX[k]);g.vao=gl.createVertexArray();gl.bindVertexArray(g.vao);var l=gl.getAttribLocation(g.p,'aQ');gl.bindBuffer(gl.ARRAY_BUFFER,vq);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0)});
  gl.disable(gl.DEPTH_TEST);return true}
+function fill(k){var d=P[k],g=G[k];if(!gl||!g||!g.buf)return;var flat=new Float32Array(d.data.length*d.n);d.data.forEach(function(r,i){flat.set(r,i*d.n)});gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);gl.bufferData(gl.ARRAY_BUFFER,flat,gl.STATIC_DRAW);g.count=d.data.length}
 function target(w,h){var t=gl.createTexture(),f=gl.createFramebuffer();gl.bindTexture(gl.TEXTURE_2D,t);gl.texImage2D(gl.TEXTURE_2D,0,T.half?gl.RGBA16F:gl.RGBA8,w,h,0,gl.RGBA,T.half?gl.HALF_FLOAT:gl.UNSIGNED_BYTE,null);
  [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]].forEach(function(p){gl.texParameteri(gl.TEXTURE_2D,p[0],p[1])});
  gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);return{t:t,f:f,w:w,h:h}}
@@ -329,17 +419,19 @@ function paint(){
  var sat=sats.slice(0,MAXSAT).map(function(s){var p=satAt(s);return[p[0]*cur.z+cur.x,p[1]*cur.z+cur.y,p[2]*cur.z,Math.min(1,s.on*1.2)]});
  var br=brainSize(),live=[];sparks.forEach(function(s){var a=neurons[s.a].p,b=neurons[s.b].p;for(var j=0;j<3;j++){var t=s.t-j*.09;if(t<0)break;   // a spark and its short tail
   live.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,Math.min(1,s.t*6)*Math.min(1,(1-s.t)*5)*(1-j*.36)])}});
- ['stars','orbit','rays','tethers','core','shell','glitter','links','folds','neurons','sparks','wires','dots','pulses','sats'].forEach(function(k){
-  var g=G[k],u=g.u,d=P[k];gl.useProgram(g.p);gl.bindVertexArray(g.vao);
+ var swap=FORM==='man'?{shell:'mshell',glitter:'mglitter',links:'mlinks',folds:'mfolds'}:{};
+ ['stars','orbit','rays','tethers','core','shell','glitter','links','folds','neurons','sparks','wires','dots','pulses','sats'].forEach(function(k0){
+  var k=swap[k0]||k0,g=G[k],u=g.u,d=P[k];gl.useProgram(g.p);gl.bindVertexArray(g.vao);
   if(u.uRot)gl.uniformMatrix3fv(u.uRot,false,m);if(u.uSky)gl.uniformMatrix3fv(u.uSky,false,far);
   if(u.uC)gl.uniform3fv(u.uC,C);if(u.uK)gl.uniform3fv(u.uK,K);if(u.uS)gl.uniform4fv(u.uS,S);if(u.uIn)gl.uniform1fv(u.uIn,I);
-  gl.uniform1f(u.uT,time);gl.uniform1f(u.uBlob,cur.blob);gl.uniform1f(u.uZoom,cur.z);gl.uniform1f(u.uPx,px);gl.uniform1f(u.uIgnite,k==='core'||k==='rays'||k==='shell'||k==='glitter'||k==='folds'||k==='links'||k==='neurons'||k==='sparks'?ignite*glare:ignite);gl.uniform1f(u.uBusy,busy);gl.uniform2f(u.uRes,cv.width,cv.height);gl.uniform2f(u.uShift,cur.x,cur.y);
+  gl.uniform1f(u.uT,time);gl.uniform1f(u.uBlob,cur.blob);gl.uniform1f(u.uZoom,cur.z);gl.uniform1f(u.uPx,px);gl.uniform1f(u.uIgnite,/^(core|rays|shell|glitter|folds|links|neurons|sparks)$/.test(k0)?ignite*glare:ignite);if(u.uFade)gl.uniform3f(u.uFade,FORM==='man'?1:0,MANLOW[0],MANLOW[1]);gl.uniform1f(u.uBusy,busy);gl.uniform2f(u.uRes,cv.width,cv.height);gl.uniform2f(u.uShift,cur.x,cur.y);
   if(u.uBr)gl.uniform1f(u.uBr,br);if(u.uBrain)gl.uniform3fv(u.uBrain,brainCol);if(u.uW)gl.uniform4fv(u.uW,WAVE_U);if(u.uA&&k!=='core')gl.uniform3fv(u.uA,tintA);
   if(k==='neurons'){var nb=new Float32Array(neurons.length*5);neurons.forEach(function(n,i){var z=rot[6]*n.n[0]+rot[7]*n.n[1]+rot[8]*n.n[2];nb.set(n.p,i*5);nb[i*5+3]=n.f;nb[i*5+4]=Math.max(0,Math.min(1,(z+.3)/.6))});gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,nb);gl.drawArrays(gl.POINTS,0,neurons.length);return}
   if(k==='sparks'){if(!live.length)return;gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array([].concat.apply([],live)));gl.drawArrays(gl.POINTS,0,live.length);return}
   if(u.uOrb)gl.uniform2f(u.uOrb,cur.X,Math.max(cur.Y,cur.X*.5));if(u.uTrail)gl.uniform3fv(u.uTrail,trail);if(u.uB)gl.uniform3fv(u.uB,tintB);if(u.uHot)gl.uniform3f(u.uHot,1,.12,.34);
   if(k==='core'){gl.uniform1f(u.uR,1.75*Math.min(1,.55+.45*W/H)*(.4+.6*ignite)*Math.pow(cur.z,.6)*(1+level*.25));gl.uniform1f(u.uLevel,Math.min(1,level+listen*.12));gl.uniform3fv(u.uA,brainCol);gl.uniform3fv(u.uE,brainCol);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);return}
   if(k==='sats'){if(!sat.length)return;gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array([].concat.apply([],sat)));gl.drawArrays(gl.POINTS,0,sat.length);return}
+  if(k==='mshell'){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.frontFace(SKIN_FRONT);gl.drawArrays(gl.TRIANGLES,0,g.count);gl.disable(gl.CULL_FACE);gl.blendFunc(gl.ONE,gl.ONE);return}
   if(k==='shell'){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.enable(gl.CULL_FACE);gl.cullFace(gl.BACK);gl.frontFace(SKIN_FRONT);   // covers what is behind it; only the side facing you, the far parts first
    SKIN.map(function(p){return[rot[6]*p.mid[0]+rot[7]*p.mid[1]+rot[8]*p.mid[2],p]}).sort(function(a,b){return a[0]-b[0]}).forEach(function(e){gl.drawArrays(gl.TRIANGLES,e[1].from,e[1].count)});
    gl.disable(gl.CULL_FACE);gl.blendFunc(gl.ONE,gl.ONE);return}
@@ -364,7 +456,7 @@ function paintFlat(){
  c.lineWidth=.7;rays.forEach(function(r){var e=screen(turn([r[0]*r[3]*.6,r[1]*r[3]*.6,r[2]*r[3]*.3]));c.strokeStyle=rgb(reg[r[6]].c,.12*r[5]*lit);c.beginPath();c.moveTo(o[0],o[1]);c.lineTo(e[0],e[1]);c.stroke()});
  var g=c.createRadialGradient(o[0],o[1],0,o[0],o[1],big);g.addColorStop(0,rgb(tintB,.45*lit));g.addColorStop(.07,rgb(tintB,.35*lit));g.addColorStop(.15,rgb(tintA,.50*lit));g.addColorStop(.36,rgb(tintE,.17*lit));g.addColorStop(1,rgb(tintE,0));c.fillStyle=g;c.fillRect(o[0]-big,o[1]-big,big*2,big*2);
  var br=brainSize();function bp(p){return screen(turn([p[0]*br,p[1]*br,p[2]*br]))}
- c.strokeStyle=rgb(tintB,.45*lit);c.lineWidth=.8;c.beginPath();for(i=0;i<folds.length;i++){var a=bp(folds[i]),b=bp(folds[i].slice(3));c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1])}c.stroke();
+ c.strokeStyle=rgb(tintB,.45*lit);c.lineWidth=.8;c.beginPath();var fl=FORM==='man'?MAN.folds:folds;for(i=0;i<fl.length;i++){var a=bp(fl[i]),b=bp(fl[i].slice(3));c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1])}c.stroke();
  neurons.forEach(function(n){if(n.f<.08)return;var p=bp(n.p);c.fillStyle='rgba(255,246,230,'+(n.f*lit)+')';c.beginPath();c.arc(p[0],p[1],1+n.f*3,0,TAU);c.fill()});
  c.fillStyle=rgb(tintB,lit);sparks.forEach(function(s){var a=neurons[s.a].p,b=neurons[s.b].p,t=s.t,p=bp([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]);c.fillRect(p[0]-1,p[1]-1,2,2)});
  sats.forEach(function(s){var p=screen(satAt(s));c.fillStyle='rgba(255,31,87,'+s.on+')';c.beginPath();c.arc(p[0],p[1],4,0,TAU);c.fill()});
@@ -421,8 +513,11 @@ var NET=window.NET={
  halt:function(on){halted=!!on},
  // feel: danger, good, warn, think or listen, for secs seconds (0: until the next call); null goes back to the palette
  feel:function(name,secs){feeling=FEEL[name]?{name:name,until:secs?performance.now()+secs*1000:0}:{name:null,until:0}},
+ // form: 'brain' or 'man', which shape Jarvis takes in the middle. The man is worked out the first time he is asked for
+ form:function(f){f=f==='man'?'man':'brain';if(f===FORM)return;if(f==='man'){buildMan();['mshell','mglitter','mfolds','mlinks'].forEach(fill)}
+  FORM=f;neurons=f==='man'?MAN.neurons:BRAIN.neurons;sparks.length=0;ignite=Math.min(ignite,.3)},   // he grows in, the way the core does at the start
  tint:function(a,b,e){tintA=hex(a);tintB=hex(b);if(e)tintE=hex(e)},
- state:function(){return{webgl:!!gl,quality:q,focus:focus,turn:you.slice(),zoom:userZoom,regions:reg.map(function(g){return{id:g.id,open:+g.open.toFixed(2),act:+g.act.toFixed(2),at:screen(g.C)}}),colour:brainCol.map(function(v){return+v.toFixed(2)}),feeling:feeling.name,satellites:sats.filter(function(s){return!s.gone}).length,brain:{neurons:neurons.length,links:links.length,sparks:sparks.length,fired:fired},halted:halted,frame:time}}
+ state:function(){return{webgl:!!gl,quality:q,focus:focus,turn:you.slice(),zoom:userZoom,regions:reg.map(function(g){return{id:g.id,open:+g.open.toFixed(2),act:+g.act.toFixed(2),at:screen(g.C)}}),colour:brainCol.map(function(v){return+v.toFixed(2)}),feeling:feeling.name,satellites:sats.filter(function(s){return!s.gone}).length,form:FORM,brain:{neurons:neurons.length,links:FORM==='man'?MAN.links.length:links.length,sparks:sparks.length,fired:fired},halted:halted,frame:time}}
 };
 cv.addEventListener('webglcontextlost',function(e){e.preventDefault();gl=null});cv.addEventListener('webglcontextrestored',function(){try{if(setup()){glow=null;dirty=true}}catch(e){}});
 layout();requestAnimationFrame(frame);

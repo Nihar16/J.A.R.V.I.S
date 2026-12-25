@@ -147,6 +147,7 @@ p,h1,h2{margin:0}
 .pb::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px;background:var(--p);box-shadow:0 0 8px var(--p)}
 .pb[data-p=ember]{--p:#ff7a1f}.pb[data-p=cyan]{--p:#19e3ff}.pb[data-p=blue]{--p:#3d7bff}.pb[data-p=ice]{--p:#d6ecff}
 .vsel .pb.on{border-color:var(--p);background:color-mix(in srgb,var(--p) 18%,transparent)}
+.vsel .fb.on{border-color:var(--a);background:color-mix(in srgb,var(--a) 18%,transparent)}
 
 /* ---- TALK BAR ---- */
 .talk{position:fixed;z-index:35;left:50%;bottom:calc(18px + env(safe-area-inset-bottom));width:min(820px,calc(100vw - 40px));transform:translateX(-50%);pointer-events:none}.talk>*{pointer-events:auto}   /* where nothing shows, the network behind it can be turned */

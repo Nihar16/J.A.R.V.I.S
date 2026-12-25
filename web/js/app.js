@@ -64,6 +64,10 @@
   function pal(name) { var c = P[name] || P.ember, r = document.documentElement.style; r.setProperty('--a', pure(c[0])); r.setProperty('--a2', pure(c[1])); r.setProperty('--dim', pure(c[2])); document.querySelectorAll('.pb').forEach(function (x) { var on = x.dataset.p === name; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on) }); try { localStorage.setItem('jarvis-palette', name) } catch (e) { } NET.tint(c[0], c[1], c[2]) }
   document.querySelectorAll('.pb').forEach(function (b) { b.addEventListener('click', function () { pal(b.dataset.p) }) });
   var saved = 'ember'; try { saved = localStorage.getItem('jarvis-palette') || 'ember' } catch (e) { } pal(saved);
+  // Form: the brain, or Jarvis as a man drawn in light. Either one takes the palette colour and changes colour with his mood. Remembered too.
+  function form(name) { name = name === 'man' ? 'man' : 'brain'; document.querySelectorAll('.fb').forEach(function (x) { var on = x.dataset.f === name; x.classList.toggle('on', on); x.setAttribute('aria-pressed', on) }); try { localStorage.setItem('jarvis-form', name) } catch (e) { } if (NET.form) NET.form(name) }
+  document.querySelectorAll('.fb').forEach(function (b) { b.addEventListener('click', function () { form(b.dataset.f) }) });
+  var savedForm = 'brain'; try { savedForm = localStorage.getItem('jarvis-form') || 'brain' } catch (e) { } form(savedForm);
   var rows = [].slice.call(document.querySelectorAll('.sch'));
   function tick() {
     var d = new Date();
