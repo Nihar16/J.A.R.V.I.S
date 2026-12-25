@@ -12,10 +12,12 @@
      <link rel="stylesheet" href="css/style.css?v=11">
      <link rel="manifest" href="manifest.json">
      <link rel="icon" href="icon.svg" type="image/svg+xml">
+     <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
      <meta name="theme-color" content="#000000">
      <meta name="mobile-web-app-capable" content="yes">
      <meta name="apple-mobile-web-app-capable" content="yes">
      <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+     <meta name="apple-mobile-web-app-title" content="Jarvis">
 </head>
 
 <body>
@@ -481,6 +483,14 @@
                               <p class="hint" id="vnote">British male voice preferred for a Jarvis feel.</p>
                          </div>
                     </div>
+                    <!-- Install as an app: js/install.js fills in the note and shows the button when the browser can install -->
+                    <div class="card">
+                         <div class="hd">App</div>
+                         <div class="bd">
+                              <div class="vsel"><button type="button" id="inst" hidden>Install Jarvis</button></div>
+                              <p class="hint" id="instnote">Install Jarvis to give him his own window and icon.</p>
+                         </div>
+                    </div>
                     <p class="sample">Up 3 days on the local node, Proxmox. Emergency stop, take control and
                          auto-approve are still demo actions.</p>
                </section>
@@ -546,6 +556,7 @@
      <script src="js/scene.js?v=11"></script>
      <script src="js/app.js?v=11"></script>
      <script src="js/hands.js?v=11"></script>
+     <script src="js/install.js?v=11"></script>
 </body>
 
 </html>

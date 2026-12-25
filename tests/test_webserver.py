@@ -327,6 +327,52 @@ def test_everything_the_page_loads_is_there_and_in_the_docker_image():
     assert not re.search(r'(?:src|href)="(?:https?:)?//', page) and "http" not in "".join(re.findall(r"url\(([^)]+)\)", css))  # nothing from the internet
 
 
+# ---------------------------------------------------------------- install as an app
+
+def png_size(path):
+    data = path.read_bytes()
+    assert data[:8] == b"\x89PNG\r\n\x1a\n", f"{path.name} isn't a PNG"
+    return int.from_bytes(data[16:20], "big"), int.from_bytes(data[20:24], "big")
+
+
+def test_the_app_manifest_has_what_browsers_need_to_install_it():
+    """Chrome and Edge install a page with a name, a start address, a window of its own and 192 and 512 pixel icons."""
+    manifest = json.loads(read("manifest.json"))
+    assert manifest["name"] and manifest["short_name"] and manifest["start_url"] and manifest["display"] == "standalone"
+    sizes = {}
+    for icon in manifest["icons"]:
+        assert (WEB / icon["src"]).is_file(), icon["src"]
+        if icon["type"] == "image/png":
+            w, h = png_size(WEB / icon["src"])
+            assert icon["sizes"] == f"{w}x{h}", icon["src"]
+            sizes.setdefault(icon.get("purpose", "any"), set()).add(w)
+    assert {192, 512} <= sizes["any"] and 512 in sizes["maskable"]
+    page = read("index.html")
+    assert 'rel="manifest" href="manifest.json"' in page
+    touch = re.search(r'rel="apple-touch-icon" href="([^"]+)"', page).group(1)  # Safari's Add to Dock uses this, not the manifest
+    assert png_size(WEB / touch) == (180, 180)
+
+
+def test_the_app_shows_how_to_start_jarvis_when_he_is_not_running(site):
+    worker = read("sw.js")
+    kept = re.findall(r"'([\w.-]+\.html)'", re.search(r"KEEP = \[(.*?)\]", worker).group(1))
+    assert kept == ["offline.html"] and "mode !== 'navigate'" in worker  # it only stands in for the page itself, never data or chat
+    offline = read("offline.html")
+    assert "webserver.py" in offline and not re.search(r'(?:src|href)="(?!data:)[^"#]+"', offline)  # nothing it would have to fetch
+    response = request(site, "GET", "/sw.js")
+    assert response.status == 200 and response.getheader("Content-Type").startswith("text/javascript")
+    assert response.getheader("Cache-Control") == "no-cache"  # a new worker is picked up straight away
+    dockerfile = read("Dockerfile")
+    assert re.search(r"^COPY .*\bsw\.js\b.*\boffline\.html\b|^COPY .*\boffline\.html\b.*\bsw\.js\b", dockerfile, re.M)
+    assert re.search(r"^COPY icons\b", dockerfile, re.M)
+
+
+def test_the_install_button_is_on_the_control_panel():
+    page, script = read("index.html"), read("js/install.js")
+    assert 'id="inst"' in page and 'id="instnote"' in page and "js/install.js" in page
+    assert "beforeinstallprompt" in script and "serviceWorker.register('sw.js')" in script
+
+
 # ---------------------------------------------------------------- hand control
 
 def test_scripts_and_the_hand_tracker_go_out_with_the_right_type(site):
