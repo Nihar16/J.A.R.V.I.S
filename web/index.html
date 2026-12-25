@@ -74,6 +74,10 @@
                     usage</span></button>
           <button type="button" class="node" data-open="world" style="--c:#8f6bff"><b>WORLD</b><span>news ·
                     weather</span></button>
+          <button type="button" class="node" data-open="health" style="--c:#ff6fae"><b>HEALTH</b><span>sleep ·
+                    activity</span></button>
+          <button type="button" class="node" data-open="business" style="--c:#c8ff3a"><b>BUSINESS</b><span>money ·
+                    clients</span></button>
           <button type="button" class="node" data-open="approvals" style="--c:#ff2f62"><b>APPROVALS</b><span><i
                          class="nb">3</i> waiting on you</span></button>
      </nav>
@@ -298,6 +302,72 @@
                          </div>
                     </div>
                     <p class="sample">Usage and pulse are sample values. Resources are real when the tag says Live.</p>
+               </section>
+
+               <section class="mod" data-m="health">
+                    <div class="asks"><button type="button" class="ask"
+                              data-cmd="Remind me to drink water in an hour">Remind me to drink water</button><button
+                              type="button" class="ask" data-cmd="Remind me to stretch in an hour">Remind me to
+                              stretch</button><button type="button" class="ask"
+                              data-cmd="Remind me every day at 11 PM to go to bed">Bedtime reminder</button><button
+                              type="button" class="ask" data-fill="Take a note: workout, ">Log a workout…</button><button
+                              type="button" class="ask" data-fill="Add to the shopping list: ">Add to the shopping
+                              list…</button></div>
+                    <!-- SAMPLE DATA · Health today: static numbers. Each .bar's --v is how far along the day's goal is. -->
+                    <div class="card">
+                         <div class="hd">Today<span class="tg">Sample</span></div>
+                         <div class="bd">
+                              <div class="pulse"><b>64</b><span>bpm resting</span><svg viewBox="0 0 120 40"
+                                        preserveAspectRatio="none" aria-hidden="true">
+                                        <path d="M0 22h34l5-12 6 24 6-30 5 18h64" />
+                                   </svg></div>
+                              <div class="lr"><span><b>Sleep</b></span><span><em>7h 20m</em>of 8h</span></div>
+                              <div class="bar" style="--v:92%"></div>
+                              <div class="lr"><span><b>Steps</b></span><span><em>6,480</em>of 10,000</span></div>
+                              <div class="bar" style="--v:65%"></div>
+                              <div class="lr"><span><b>Water</b></span><span><em>5</em>of 8 glasses</span></div>
+                              <div class="bar" style="--v:62%"></div>
+                              <div class="lr"><span><b>Workout</b></span><span><em>30 min</em>run · done</span></div>
+                              <div class="bar" style="--v:100%"></div>
+                         </div>
+                    </div>
+                    <p class="sample">Sample numbers, not linked to a watch or health app yet. The reminders above are
+                         real.</p>
+               </section>
+
+               <section class="mod" data-m="business">
+                    <div class="asks"><button type="button" class="ask"
+                              data-cmd="What meetings do I have this week?">Meetings this week?</button><button
+                              type="button" class="ask" data-cmd="Do I have any emails from clients?">Any client
+                              email?</button><button type="button" class="ask" data-fill="Draft an email to ">Draft an
+                              email to…</button><button type="button" class="ask"
+                              data-fill="Remind me to send the invoice to ">Remind me to invoice…</button><button
+                              type="button" class="ask" data-fill="Take a note: business idea, ">Note a business
+                              idea…</button></div>
+                    <!-- SAMPLE DATA · Business this month: static numbers and rows. -->
+                    <div class="card">
+                         <div class="hd">This month<span class="tg">Sample</span></div>
+                         <div class="bd">
+                              <div class="lr"><span><b>Revenue</b></span><span><em>$4,200</em>of $6,000 goal</span></div>
+                              <div class="bar" style="--v:70%"></div>
+                              <div class="lr"><span><b>Invoices</b></span><span><em>3 open</em><span class="w">1
+                                             overdue</span></span></div>
+                              <div class="bar" style="--v:40%"></div>
+                         </div>
+                    </div>
+                    <div class="card">
+                         <div class="hd">Clients<span class="tg">3 active</span></div>
+                         <div class="bd">
+                              <div class="sch"><span class="t">Dec 28</span><span>Security review, Northwind</span><span
+                                        class="o">Due</span></div>
+                              <div class="sch"><span class="t">Jan 3</span><span>Invoice #1042, Contoso</span><span
+                                        class="o">Unpaid</span></div>
+                              <div class="sch"><span class="t">Jan 9</span><span>Kickoff call, Fabrikam</span><span
+                                        class="o">Call</span></div>
+                         </div>
+                    </div>
+                    <p class="sample">Sample numbers and clients, not linked to your accounts yet. Email, calendar and
+                         reminders above are real.</p>
                </section>
 
                <section class="mod" data-m="approvals">

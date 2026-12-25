@@ -487,7 +487,7 @@
     var zone = 'UTC'; try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone } catch (e) { }
     var mods = document.querySelectorAll('.ros').length, pend = $('apl').querySelectorAll('.ap').length;
     // text, result, regions that grow, and 1 for a warning; the last one looks when its turn comes
-    var steps = [['Initializing core systems', 'OK', []], ['Loading ' + mods + ' modules', 'OK', ['memory']], ['Linking Discord and Telegram', 'OK', ['inbox']], ['Calibrating voice and speech', 'READY', ['music']], ['Syncing clock: ' + zone.replace(/_/g, ' '), 'OK', ['calendar']], ['Opening world news feed: ' + news + ' countries', 'OK', ['world']], ['Checking home and lab sensors', 'OK', ['home', 'systems']], ['Approvals waiting', pend + ' PENDING', ['approvals'], 1], ['Reaching my brain', '', []]];
+    var steps = [['Initializing core systems', 'OK', []], ['Loading ' + mods + ' modules', 'OK', ['memory']], ['Linking Discord and Telegram', 'OK', ['inbox']], ['Calibrating voice and speech', 'READY', ['music']], ['Syncing clock: ' + zone.replace(/_/g, ' '), 'OK', ['calendar']], ['Opening world news feed: ' + news + ' countries', 'OK', ['world']], ['Checking home and lab sensors', 'OK', ['home', 'systems']], ['Reading health and business', 'OK', ['health', 'business']], ['Approvals waiting', pend + ' PENDING', ['approvals'], 1], ['Reaching my brain', '', []]];
     NET.open(null, false); NET.ignite(.08, true); NET.waiting(0);
     function line(t, r, w) { var d = document.createElement('div'); d.textContent = '> ' + t + ' '; var sp = document.createElement('span'); if (w) sp.className = 'w'; sp.textContent = '[' + r + ']'; d.appendChild(sp); log.appendChild(d); log.scrollTop = log.scrollHeight }
     function finish() {

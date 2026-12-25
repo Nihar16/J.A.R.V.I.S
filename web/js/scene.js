@@ -16,7 +16,7 @@
 (function(){
 'use strict';
 if(window.NET)return;                                       // already drawn
-var PLACE={approvals:[127,.99,.36],memory:[79,.96,-.30],home:[28,1.0,.12],music:[-19,1.03,.40],inbox:[-61,1.0,.20],calendar:[-119,1.0,.38],systems:[-161,1.03,-.16],world:[164,.98,.28]};
+var PLACE={memory:[90,.96,-.30],approvals:[126,.99,.36],world:[162,.98,.28],systems:[-162,1.03,-.16],calendar:[-126,1.0,.38],business:[-90,1.08,.08],inbox:[-54,1.0,.20],music:[-18,1.03,.40],health:[18,1.02,-.22],home:[54,1.0,.12]};
 // how sharp the picture is, and whether it glows; steps down by itself when frames take too long
 var QUALITY=[{dpr:1,bloom:false},{dpr:1.25,bloom:true},{dpr:2,bloom:true}];
 var CAM=2.6,HALF=1.6,TAU=Math.PI*2,MAXSAT=6;   // camera distance, and half the screen's height in scene units
@@ -24,6 +24,7 @@ var cv=document.getElementById('net'),still=window.matchMedia&&matchMedia('(pref
 var dark=document.documentElement.classList.contains('booting')?0:1;   // 0: js/app.js grows it all during the boot screen
 var nodes=[].slice.call(document.querySelectorAll('.node')).filter(function(b){return PLACE[b.dataset.open]});
 var reg=nodes.map(function(b){var p=PLACE[b.dataset.open],a=p[0]*Math.PI/180;return{id:b.dataset.open,el:b,u:[Math.cos(a)*p[1],Math.sin(a)*p[1],p[2]],c:hex(getComputedStyle(b).getPropertyValue('--c')),open:dark,want:dark,light:1,act:0,until:0,hover:false,seen:1,spin:0,dir:p[0]%2?1:-1,w:0,h:0,dx:0,dy:0,C:[0,0,0]}});
+var NR=Math.max(1,reg.length);                            // how many regions the shaders hold
 function hex(v){v=(v||'').trim();if(v[0]!=='#'){v=v.match(/[\d.]+(?=[ )])/g);return v&&v.length>2?v.slice(-3).map(Number):[1,1,1]}if(v.length===4)v='#'+v[1]+v[1]+v[2]+v[2]+v[3]+v[3];var n=parseInt(v.slice(1),16);return[(n>>16&255)/255,(n>>8&255)/255,(n&255)/255]}
 function find(id){for(var i=0;i<reg.length;i++)if(reg[i].id===id)return reg[i];return null}
 
@@ -300,7 +301,7 @@ function think(dt){
 
 /* ---- WEBGL ---- */
 var HEAD='#version 300 es\nprecision highp float;precision highp int;\n';
-var COMMON=HEAD+'uniform mat3 uRot;uniform float uT,uBlob,uZoom,uPx,uIgnite,uBusy;uniform vec2 uRes,uShift;uniform vec3 uC[8],uK[8];uniform vec4 uS[8];\n'
+var COMMON=HEAD+'uniform mat3 uRot;uniform float uT,uBlob,uZoom,uPx,uIgnite,uBusy;uniform vec2 uRes,uShift;uniform vec3 uC['+NR+'],uK['+NR+'];uniform vec4 uS['+NR+'];\n'
 +'const float CAM=2.6,HALF=1.6;out vec3 vC;out float vA;\n'
 +'vec3 at(vec3 o,float s,int k){float a=uS[k].w,c=cos(a),n=sin(a),op=uS[k].x;o.xz=mat2(c,n,-n,c)*o.xz;vec3 w=.028*vec3(sin(uT*.8+s*6.3),cos(uT*.7+s*9.1),sin(uT*.6+s*4.7));'
 +'return (uC[k]*op+uRot*((o*(1.+.05*uS[k].z)+w)*uBlob*(.15+.85*op)))*uZoom+vec3(uShift,0.);}\n'
@@ -327,7 +328,7 @@ var P={
   +'vC=mix(uB,hue(uK[int(iH.z)],iH.x*.6-.3),smoothstep(.0,.40,aQ.x));vA=smoothstep(0.,.25,aQ.x)*iH.y*pow(1.-aQ.x,iD.w>1.9?1.15:1.8)*(iD.w>1.9?.12:.15)*uIgnite*(1.+uBusy*.5);}'},
  dots:{n:6,at:[['iA',4],['iM',2]],mode:'point',data:dots,fs:DOT,vs:'in vec4 iA;in vec2 iM;void main(){int k=int(iM.x);vec3 p=at(iA.xyz,iA.w,k);gl_Position=eye(p);float z=deep(p.z);gl_PointSize=max(1.5,(2.5+iM.y*2.1)*uPx*mix(1.,uZoom,.5)*CAM/max(CAM-p.z,.5));'
   +'vC=mix(hue(uK[k],side(iA.xyz)),vec3(1.),.18);vA=z*uS[k].y*uS[k].x*(.62+.25*sin(uT*1.7+iA.w*8.)+.5*uS[k].z);}'},
- pulses:{n:10,at:[['iA',4],['iM',4],['iT',2]],mode:'point',data:pulses,fs:DOT,vs:'in vec4 iA,iM;in vec2 iT;uniform float uIn[8];void main(){int k=int(iM.x);vec3 n=at(iA.xyz,iA.w,k);float s=fract(iT.x+uT*iT.y*(1.+2.2*uS[k].z)),t=mix(s,1.-s,uIn[k]);vec3 p=tether(n,iM.yzw,t);gl_Position=eye(p);'
+ pulses:{n:10,at:[['iA',4],['iM',4],['iT',2]],mode:'point',data:pulses,fs:DOT,vs:'in vec4 iA,iM;in vec2 iT;uniform float uIn['+NR+'];void main(){int k=int(iM.x);vec3 n=at(iA.xyz,iA.w,k);float s=fract(iT.x+uT*iT.y*(1.+2.2*uS[k].z)),t=mix(s,1.-s,uIn[k]);vec3 p=tether(n,iM.yzw,t);gl_Position=eye(p);'
   +'float g=.16+uS[k].z;gl_PointSize=(4.+9.*g)*uPx*CAM/max(CAM-p.z,.5);vC=mix(uK[k],vec3(1.),.25);vA=g*1.15*smoothstep(0.,.12,s)*smoothstep(1.,.86,s)*uS[k].y*uS[k].x*uIgnite*near(p.z);}'},
  orbit:{n:10,at:[['iO',4],['iU',4],['iW',2]],mode:'point',data:orbit,fs:DOT,vs:'in vec4 iO,iU;in vec2 iW;uniform vec2 uOrb;uniform vec3 uTrail;void main(){float a=iO.x+uT*(iU.z>.5?.075:.028);vec3 u=vec3(iU.x,iU.y,0.),v=vec3(iU.w,iW.x,iW.y);'
   +'vec3 p=uRot*((u*cos(a)+v*sin(a))*iO.y)*vec3(uOrb.x,uOrb.y,uOrb.x*.42)*uZoom+vec3(uShift,0.);gl_Position=eye(p);float c=iU.z*smoothstep(1.15,0.,abs(mod(iO.x,6.2832)-1.7));'
@@ -412,7 +413,7 @@ function pass(name,to,tex,sx,sy,cut){var g=F[name];gl.bindFramebuffer(gl.FRAMEBU
  gl.drawArrays(gl.TRIANGLE_STRIP,0,4)}
 function satAt(s){var t=time*s.v+s.a,r=s.r*s.on;return spot([Math.cos(t)*r,Math.sin(t*.9+s.b)*.42*r+.12/cur.Y,Math.sin(t)*r*.7/cur.Z])}
 function paint(){
- var n=8,C=new Float32Array(n*3),K=new Float32Array(n*3),S=new Float32Array(n*4),I=new Float32Array(n);
+ var n=NR,C=new Float32Array(n*3),K=new Float32Array(n*3),S=new Float32Array(n*4),I=new Float32Array(n);
  reg.forEach(function(g,k){C.set(g.C,k*3);K.set(g.c,k*3);S.set([g.open,g.light,g.act,g.spin],k*4);I[k]=g.inward?1:0});
  var m=columns(rot),far=columns(rows(mul(about(0,time*.006+yaw*.35,0),sky)));
  gl.disable(gl.BLEND);
