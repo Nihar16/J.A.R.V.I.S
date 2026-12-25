@@ -371,6 +371,7 @@ def test_the_install_button_is_on_the_control_panel():
     page, script = read("index.html"), read("js/install.js")
     assert 'id="inst"' in page and 'id="instnote"' in page and "js/install.js" in page
     assert "beforeinstallprompt" in script and "serviceWorker.register('sw.js')" in script
+    assert "Add to Dock" in script  # Safari on a Mac has no install prompt: the button shows its menu steps instead
 
 
 # ---------------------------------------------------------------- hand control
