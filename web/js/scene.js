@@ -208,6 +208,7 @@ var busy=0,mood=0,listen=0,level=0,halted=false,halt=0,ignite=dark||.08,igniteTo
 var topbar=document.querySelector('.top'),talk=document.querySelector('.talk'),panel=document.getElementById('panel');
 
 /* ---- TURNING ---- how you have turned it, kept as a quaternion: any way you like, as far as you like, with no awkward angles */
+var pinned=false;   // hand control is on: the network holds still (no sway, no turning by drag), see js/hands.js
 var FRONT=[0,0,0,1],you=FRONT,sky=FRONT,spin=[0,0],aim=null,back=null;   // spin: still turning after you let go. aim: where it glides by itself. back: how you had it before a region opened
 function mul(a,b){return[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]]}
 function whole(q){var l=Math.hypot(q[0],q[1],q[2],q[3]);return q.map(function(v){return v/l})}
@@ -240,7 +241,7 @@ function step(dt){
  // the way you turned it, which stays, plus a slow sway and a little of your pointer
  if(aim){you=glide(you,aim,f);if(Math.abs(same(you,aim))>.9999999){you=aim;aim=null}}
  else if(held===null&&(spin[0]||spin[1])){turnIt(spin[0]*dt,spin[1]*dt,0);spin=Math.hypot(spin[0],spin[1])<.02?[0,0]:spin.map(function(v){return v*Math.exp(-dt*2.4)})}
- var calm=focus?.35:1,ty=(still?0:Math.sin(time*.155)*.30+Math.sin(time*.071)*.09)*calm+ptr[0]*.16*calm,tp=(still?0:Math.sin(time*.12+1)*.10)*calm-ptr[1]*.08*calm;
+ var calm=pinned?0:focus?.35:1,ty=(still?0:Math.sin(time*.155)*.30+Math.sin(time*.071)*.09)*calm+ptr[0]*.16*calm,tp=(still?0:Math.sin(time*.12+1)*.10)*calm-ptr[1]*.08*calm;
  yaw+=(ty-yaw)*(1-Math.exp(-dt*6));pitch+=(tp-pitch)*(1-Math.exp(-dt*6));
  rot=rows(mul(about(pitch,yaw,0),you));
  var now=performance.now();
@@ -483,6 +484,7 @@ window.addEventListener('pointermove',function(e){if(e.pointerType==='mouse'){if
  var f=fingers[e.pointerId];if(!f)return;var dx=e.clientX-f[0],dy=e.clientY-f[1];f[0]=e.clientX;f[1]=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);var ks=Object.keys(fingers),gap=Math.max(8,e.timeStamp-lastMove)/1000;lastMove=e.timeStamp;   // the moment you moved, not when a slow computer gets round to it
  if(moved>=6){aim=back=null;document.body.classList.add('grab');var on=document.activeElement;if(on&&on.classList.contains('node'))on.blur()}   // from here on it's a drag, not a click
  if(ks.length>1){var was=two;two=pair();zoom(two[0]/was[0]);turnIt(0,0,Math.atan2(Math.sin(was[1]-two[1]),Math.cos(was[1]-two[1])));spin=[0,0];return}
+ if(pinned){spin=[0,0];return}
  var k=Math.max(.0052,3.6/Math.min(W,H));turnIt(dy*k,dx*k,0);spin=[spin[0]*.5+dy*k/gap*.5,spin[1]*.5+dx*k/gap*.5]});               // a small screen takes no more swipes than a big one
 function zoom(k){userZoom=Math.max(.75,Math.min(1.6,userZoom*k))}
 function pair(){var k=Object.keys(fingers),a=fingers[k[0]],b=fingers[k[1]];return b?[Math.max(1,Math.hypot(a[0]-b[0],a[1]-b[1])),Math.atan2(b[1]-a[1],b[0]-a[0])]:null}   // two fingers: how far apart, and which way they point
@@ -507,18 +509,20 @@ var NET=window.NET={
  open:function(id,on){(id?[find(id)]:reg).forEach(function(g){if(g){g.want=on?1:0;if(on)g.until=performance.now()+900;else g.open=0}})},
  ignite:function(v,now){igniteTo=v;if(now)ignite=v},
  focus:function(id){var was=focus;focus=id&&find(id)?id:null;layout();if(focus===was)return;                       // an open region is seen from the front; closed again, it all stands as you had it
-  if(focus){if(!was)back=aim||you;aim=FRONT;spin=[0,0]}else if(back){aim=back;back=null}},
+  if(pinned)return;if(focus){if(!was)back=aim||you;aim=FRONT;spin=[0,0]}else if(back){aim=back;back=null}},
  use:function(id,secs){var g=find(id);if(!g)return;g.until=performance.now()+(secs||3)*1000;g.inward=true;trail=g.c;setTimeout(function(){if(performance.now()>=g.until)g.inward=false},(secs||3)*1000+50)},
  mood:function(s){mood=/THINKING|PLANNING|EXECUTING/.test(s);listen=s==='LISTENING'?1:0},
  waiting:function(n){var on=sats.filter(function(s){return!s.gone});while(on.length<Math.min(n,MAXSAT)){var i=on.length,s={a:i*2.1+.6,b:i*1.3,r:1.28+i*.13,v:.16+i*.035,on:0};on.push(s);sats.push(s)}while(on.length>n)on.pop().gone=true},
  halt:function(on){halted=!!on},
+ // pin: true holds the network still while hand control is on: it stays exactly as it is, even when a region opens
+ pin:function(on){pinned=!!on;if(pinned){spin=[0,0];aim=back=null}},
  // feel: danger, good, warn, think or listen, for secs seconds (0: until the next call); null goes back to the palette
  feel:function(name,secs){feeling=FEEL[name]?{name:name,until:secs?performance.now()+secs*1000:0}:{name:null,until:0}},
  // form: 'brain' or 'man', which shape Jarvis takes in the middle. The man is worked out the first time he is asked for
  form:function(f){f=f==='man'?'man':'brain';if(f===FORM)return;if(f==='man'){buildMan();['mshell','mglitter','mfolds','mlinks'].forEach(fill)}
   FORM=f;neurons=f==='man'?MAN.neurons:BRAIN.neurons;sparks.length=0;ignite=Math.min(ignite,.3)},   // he grows in, the way the core does at the start
  tint:function(a,b,e){tintA=hex(a);tintB=hex(b);if(e)tintE=hex(e)},
- state:function(){return{webgl:!!gl,quality:q,focus:focus,turn:you.slice(),zoom:userZoom,regions:reg.map(function(g){return{id:g.id,open:+g.open.toFixed(2),act:+g.act.toFixed(2),at:screen(g.C)}}),colour:brainCol.map(function(v){return+v.toFixed(2)}),feeling:feeling.name,satellites:sats.filter(function(s){return!s.gone}).length,form:FORM,brain:{neurons:neurons.length,links:FORM==='man'?MAN.links.length:links.length,sparks:sparks.length,fired:fired},halted:halted,frame:time}}
+ state:function(){return{webgl:!!gl,quality:q,focus:focus,turn:you.slice(),zoom:userZoom,regions:reg.map(function(g){return{id:g.id,open:+g.open.toFixed(2),act:+g.act.toFixed(2),at:screen(g.C)}}),colour:brainCol.map(function(v){return+v.toFixed(2)}),feeling:feeling.name,satellites:sats.filter(function(s){return!s.gone}).length,form:FORM,pinned:pinned,brain:{neurons:neurons.length,links:FORM==='man'?MAN.links.length:links.length,sparks:sparks.length,fired:fired},halted:halted,frame:time}}
 };
 cv.addEventListener('webglcontextlost',function(e){e.preventDefault();gl=null});cv.addEventListener('webglcontextrestored',function(){try{if(setup()){glow=null;dirty=true}}catch(e){}});
 layout();requestAnimationFrame(frame);
