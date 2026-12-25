@@ -164,12 +164,13 @@ The hand button next to the microphone turns on the webcam and shows the room, m
 |---|---|
 | Point | A ring follows the spot between your thumb and index finger; what's under it is outlined |
 | Quick pinch | Presses what's under the ring, like a click (under 0.9 s, without moving) |
-| Pinch and move | Drags: a panel by its title bar, the text in a panel to scroll it, or empty space to turn the network |
+| Pinch and move | Drags a panel by its title bar, or the text in a panel to scroll it |
 | Open your fingers | Lets go |
 
 - Like the mic, the camera only works on `localhost` or `https://`. Over plain `http://` from another device, the button says so.
 - The tracker (about 22 MB of code and model) comes from jsDelivr, gstatic.com and storage.googleapis.com the first time, and the browser keeps a copy. To keep it on your own server instead, run `python web/get_hands.py` once from the main folder: it saves the files to `js/hands/`, which the page uses whenever it's there (Docker copies it into the image with `js/`).
 - It works best with your hand 40 cm to 1.5 m from the camera, in good light. The middle of the camera picture covers the whole screen, so you don't have to stretch to reach the edges. `REACH`, `PINCH_ON` and `PINCH_OFF` at the top of `js/hands.js` tune it.
+- While it's on, the network holds still (`NET.pin` in `js/scene.js`): no slow sway, no turning by drag, and opening a region doesn't swing it round. Turning hand control off lets it move again.
 - Pinches become ordinary pointer events, so anything that works with a mouse works with your hand.
 
 ## Install it as an app

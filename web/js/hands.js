@@ -2,8 +2,9 @@
  * The hand button in the talk bar turns it on and off. While it is on:
  *   point at something            a ring follows the spot between your thumb and index finger
  *   a quick pinch                 presses what is under the ring (a button, a region, a switch)
- *   pinch and move                drags: a panel by its title bar, the text inside a panel, or the whole network
+ *   pinch and move                drags a panel by its title bar, or scrolls the text inside a panel
  *   open your fingers             lets go
+ * The network holds still meanwhile (NET.pin): no slow sway, and pinching empty space doesn't turn it.
  * The video never leaves this computer: Google's MediaPipe hand tracker runs inside the browser.
  * The tracker itself (code and model, about 22 MB) comes from js/hands/ when `python web/get_hands.py`
  * has put it there, otherwise from the internet the first time (then the browser keeps a copy).
@@ -42,7 +43,7 @@
       .then(function (s) { if (!st.starting) { s.getTracks().forEach(function (t) { t.stop() }); throw null } st.stream = s; video.srcObject = s; return video.play() })
       .then(function () { document.body.classList.add('cam'); say('Loading hand tracking…'); return st.tracker || tracker() })
       .then(function (t) {
-        if (!st.starting) throw null; st.tracker = t; st.starting = false; st.on = true; mark('on'); size();
+        if (!st.starting) throw null; st.tracker = t; st.starting = false; st.on = true; mark('on'); size(); pin(true);
         say('Hand control on. Pinch to press, pinch and move to drag.'); st.raf = requestAnimationFrame(loop)
       })
       .catch(function (e) { if (e === null) return; var m = why(e); stop(); say(m, true); if (window.console) console.warn('Hand control:', e) });
@@ -57,8 +58,9 @@
   function stop() {
     var was = st.on || st.starting; st.on = st.starting = false; cancelAnimationFrame(st.raf); letGo(); hover(null);
     if (st.stream) st.stream.getTracks().forEach(function (t) { t.stop() }); st.stream = null; video.srcObject = null;
-    document.body.classList.remove('cam', 'hand'); hand.seen = false; draw(); mark('off'); if (was) say('Hand control off. The camera is off.')
+    document.body.classList.remove('cam', 'hand'); pin(false); hand.seen = false; draw(); mark('off'); if (was) say('Hand control off. The camera is off.')
   }
+  function pin(on) { if (window.NET && NET.pin) NET.pin(on) }   // the network holds still while your hand is the pointer
   btn.addEventListener('click', function () { if (st.on || st.starting) stop(); else start() });
 
   // The tracker: from this computer if get_hands.py fetched it, otherwise from the internet.
