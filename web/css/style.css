@@ -205,6 +205,20 @@ body.drop::before{content:"Drop your files to show them to Jarvis";position:fixe
 .notice code{display:block;margin-top:8px;padding:9px 12px;border:1px solid color-mix(in srgb,var(--warn) 45%,transparent);border-radius:7px;font:13px/1.4 ui-monospace,Menlo,Consolas,monospace;overflow-x:auto;white-space:pre;-webkit-user-select:all;user-select:all}
 .notice button{position:absolute;top:9px;right:9px;display:grid;place-items:center;width:44px;height:44px;border-radius:7px}.notice button:hover{background:color-mix(in srgb,var(--warn) 18%,transparent)}
 
+/* ---- HAND CONTROL ---- (js/hands.js) the camera picture behind the network, which is laid over it as light (screen): its black lets the picture through.
+   While the camera is on, the boxes let a little of the room show through as well. */
+#cam{position:fixed;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1);filter:brightness(.6) saturate(.85);pointer-events:none;display:none}
+.cam #cam{display:block}.cam #net{mix-blend-mode:screen}
+.cam{--box:rgba(0,0,0,.55)}.cam .panel,.cam .node,.cam .pill,.cam .tool,.cam .caption,.cam .input>*{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#hcv{position:fixed;inset:0;z-index:96;width:100%;height:100%;pointer-events:none}
+.hov{outline:2px solid color-mix(in srgb,var(--a2) 85%,#fff);outline-offset:3px}
+.mic.busy{border-color:var(--warn);animation:pulse 1s infinite}
+#hands.rec{border-color:var(--ok);color:color-mix(in srgb,var(--ok) 45%,#fff);box-shadow:0 0 22px color-mix(in srgb,var(--ok) 60%,transparent);animation:none}
+#vstat.bad{color:var(--warn)}
+/* a panel moves by its title bar (with the mouse, a finger or a hand); a double click puts it back */
+.phead{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}.panel.moving,.panel.moving .phead{cursor:grabbing}
+.panel.moving{transition:none}
+
 /* ---- HOLOGRAPHIC ---- (body.holo) fine dark scanlines, which only show where there is light, and lettering that doesn't quite line up */
 body.holo::after{content:"";position:fixed;inset:0;z-index:90;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.09) 0 1px,transparent 1px 3px)}
 body.holo .node b,body.holo .phead h2{text-shadow:-1px 0 rgba(255,60,120,.36),1px 0 rgba(80,220,255,.36),0 0 10px color-mix(in srgb,var(--c) 85%,transparent)}

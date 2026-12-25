@@ -325,3 +325,25 @@ def test_everything_the_page_loads_is_there_and_in_the_docker_image():
         assert (WEB / name).is_file(), name
         assert re.search(rf"^COPY .*\b{re.escape(name.split('/')[0])}\b", dockerfile, re.M), f"{name} isn't copied into the image"
     assert not re.search(r'(?:src|href)="(?:https?:)?//', page) and "http" not in "".join(re.findall(r"url\(([^)]+)\)", css))  # nothing from the internet
+
+
+# ---------------------------------------------------------------- hand control
+
+def test_scripts_and_the_hand_tracker_go_out_with_the_right_type(site):
+    """With nosniff, a script sent as text/plain doesn't run (Windows can say that for .js), and the tracker's .wasm loads slowly or not at all."""
+    connection = http.client.HTTPConnection(*site, timeout=10)
+    connection.request("GET", "/js/hands.js")
+    response = connection.getresponse()
+    assert response.status == 200 and response.getheader("Content-Type").startswith("text/javascript")
+    response.read()
+    assert webserver.Handler.extensions_map[".wasm"] == "application/wasm"
+
+
+def test_the_downloaded_hand_tracker_is_the_one_the_page_asks_for():
+    page = read("js/hands.js")
+    downloader = read("get_hands.py")
+    version = re.search(r'VERSION = "([\d.]+)"', downloader).group(1)
+    assert f"VER = '{version}'" in page
+    for name in ("vision_bundle.js", "vision_wasm_internal", "hand_landmarker.task"):
+        assert name in page and name in downloader
+    assert "web/js/hands/" in (WEB.parent / ".gitignore").read_text().splitlines()  # 22 MB that anyone can download again

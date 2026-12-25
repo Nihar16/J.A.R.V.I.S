@@ -63,6 +63,9 @@ class Handler(SimpleHTTPRequestHandler):
     server_version = "Jarvis"
     sys_version = ""
     path, headers = "", {}  # until a request has been understood
+    # Windows can have these wrong in its registry, and with nosniff a wrong type stops the page's scripts
+    extensions_map = {**SimpleHTTPRequestHandler.extensions_map, ".js": "text/javascript", ".mjs": "text/javascript",
+                      ".css": "text/css", ".wasm": "application/wasm", ".task": "application/octet-stream"}
 
     def end_headers(self):
         origin = self.headers.get("Origin", "")
