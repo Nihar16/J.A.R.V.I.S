@@ -287,7 +287,7 @@ def test_every_region_has_a_label_a_place_and_a_panel():
     labels = re.findall(r'class="node"\s+data-open="(\w+)"\s+style="--c:\s*(#[0-9a-fA-F]{6});?"', page)
     regions = [name for name, _ in labels]
     places = re.findall(r"(\w+)\s*:\s*\[", table("js/scene.js", "PLACE"))
-    assert sorted(regions) == sorted(places) and len({colour for _, colour in labels}) == len(labels) == 8
+    assert sorted(regions) == sorted(places) and len({colour for _, colour in labels}) == len(labels) == 10
     assert set(region_tools()) <= set(regions)
     panels = re.findall(r'class="mod"\s+data-m="(\w+)"', page)
     assert set(re.findall(r'data-open="(\w+)"', page)) == set(panels) and len(panels) == len(set(panels))

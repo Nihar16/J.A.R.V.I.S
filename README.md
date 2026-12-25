@@ -434,7 +434,7 @@ JARVIS_ROOM=kitchen
 
 ## 9. Web dashboard
 
-A browser dashboard for Jarvis, in the `web/` folder. A glowing core floats in the middle of a living network, with one region for each thing Jarvis can do: calendar, inbox, smart home, music, memory, world, systems and approvals. It works on computers, tablets and phones, and can be installed like an app. It loads nothing from the internet, except the hand tracker if you turn on hand control and haven't downloaded it.
+A browser dashboard for Jarvis, in the `web/` folder. A glowing core floats in the middle of a living network, with one region for each thing Jarvis can do: calendar, inbox, smart home, music, memory, world, systems, health, business and approvals. It works on computers, tablets and phones, and can be installed like an app. It loads nothing from the internet, except the hand tracker if you turn on hand control and haven't downloaded it.
 
 - **Ask him something** in the bar at the bottom, typed or spoken. When Jarvis checks your calendar, the calendar region lights up at that moment, so you can see what he's doing. His answer shows on a card above the bar. It fades out once you've had time to read it and comes back with the next one; the small × closes it sooner. The speech bubble next to the microphone opens the whole conversation.
 - **Give him files:** use the paperclip, drop them anywhere on the page, or paste a screenshot, then ask about them: *"Is this trip within my budget?"* He reads photos, PDFs, Word, Excel, PowerPoint and LibreOffice files, text of any kind and recordings, up to 10 files and 20 MB per message. You can keep asking about them for the rest of the conversation. They aren't saved, but with Claude they're sent to Anthropic, like your messages.
