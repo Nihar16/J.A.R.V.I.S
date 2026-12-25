@@ -215,9 +215,6 @@ body.drop::before{content:"Drop your files to show them to Jarvis";position:fixe
 .mic.busy{border-color:var(--warn);animation:pulse 1s infinite}
 #hands.rec{border-color:var(--ok);color:color-mix(in srgb,var(--ok) 45%,#fff);box-shadow:0 0 22px color-mix(in srgb,var(--ok) 60%,transparent);animation:none}
 #vstat.bad{color:var(--warn)}
-/* a panel moves by its title bar (with the mouse, a finger or a hand); a double click puts it back */
-.phead{cursor:grab;touch-action:none;-webkit-user-select:none;user-select:none}.panel.moving,.panel.moving .phead{cursor:grabbing}
-.panel.moving{transition:none}
 
 /* ---- HOLOGRAPHIC ---- (body.holo) fine dark scanlines, which only show where there is light, and lettering that doesn't quite line up */
 body.holo::after{content:"";position:fixed;inset:0;z-index:90;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.09) 0 1px,transparent 1px 3px)}

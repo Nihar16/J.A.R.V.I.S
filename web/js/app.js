@@ -464,20 +464,6 @@
     $('pclose').addEventListener('click', hide); NET.onempty = hide;
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') hide() });
     window.addEventListener('resize', fit); if (window.ResizeObserver) new ResizeObserver(fit).observe(document.querySelector('.talk'));
-    // Move the panel by its title bar: with the mouse, a finger, or a pinch in hand control (js/hands.js).
-    // It stays where you leave it, always with its title bar on screen. A double click puts it back.
-    var off = [0, 0], drag = null, head = panel.querySelector('.phead');
-    function place(x, y) {
-      var r = panel.getBoundingClientRect(), L = r.left - off[0], T = r.top - off[1], keep = 90;   // where it would be without moving
-      x = Math.max(keep - L - r.width, Math.min(window.innerWidth - keep - L, x)); y = Math.max(-T, Math.min(window.innerHeight - 60 - T, y));
-      off = [x, y]; panel.style.translate = x || y ? x + 'px ' + y + 'px' : '';
-    }
-    head.addEventListener('pointerdown', function (e) { if (e.button || e.target.closest('button')) return; drag = { id: e.pointerId, x: e.clientX - off[0], y: e.clientY - off[1] }; panel.classList.add('moving'); if (e.pointerType === 'mouse') e.preventDefault() });
-    window.addEventListener('pointermove', function (e) { if (drag && e.pointerId === drag.id) place(e.clientX - drag.x, e.clientY - drag.y) });
-    function drop(e) { if (drag && e.pointerId === drag.id) { drag = null; panel.classList.remove('moving') } }
-    window.addEventListener('pointerup', drop); window.addEventListener('pointercancel', drop);
-    head.addEventListener('dblclick', function (e) { if (!e.target.closest('button')) place(0, 0) });
-    window.addEventListener('resize', function () { if (off[0] || off[1]) place(off[0], off[1]) });
   })();
   // ---- HOLOGRAPHIC MODE + BOOT SCREEN ------------------------------------------
   // Holographic mode adds fine scanlines and a little colour fringing to the labels. The boot
