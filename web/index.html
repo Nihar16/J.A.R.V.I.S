@@ -8,8 +8,8 @@
      <title>J.A.R.V.I.S</title>
      <link rel="preload" href="fonts/departure-mono.woff2" as="font" type="font/woff2" crossorigin>
      <link rel="preload" href="fonts/lexend.woff2" as="font" type="font/woff2" crossorigin>
-     <!-- ?v=7: so a browser that saved an earlier dashboard doesn't use its old styles and scripts here -->
-     <link rel="stylesheet" href="css/style.css?v=7">
+     <!-- ?v=8: so a browser that saved an earlier dashboard doesn't use its old styles and scripts here -->
+     <link rel="stylesheet" href="css/style.css?v=8">
      <link rel="manifest" href="manifest.json">
      <link rel="icon" href="icon.svg" type="image/svg+xml">
      <meta name="theme-color" content="#000000">
@@ -19,8 +19,12 @@
 </head>
 
 <body>
+     <!-- Hand control (js/hands.js): your camera picture, mirrored, behind the network. Only shown while the hand button is on. -->
+     <video id="cam" muted playsinline aria-hidden="true"></video>
      <!-- The network behind everything, drawn by js/scene.js -->
      <canvas id="net" aria-hidden="true"></canvas>
+     <!-- Hand control: the ring that follows your hand, over everything -->
+     <canvas id="hcv" aria-hidden="true"></canvas>
 
      <!-- Boot screen: shown on every load and refresh (turn off in Control > Boot screen). The regions grow out of the core as it runs. Click or press any key to skip. -->
      <div id="boot" hidden aria-label="Jarvis is starting">
@@ -446,6 +450,13 @@
                          <rect x="9" y="2" width="6" height="12" rx="3" />
                          <path d="M5 10a7 7 0 0 0 14 0M12 17v5M8 22h8" />
                     </svg></button>
+               <button type="button" id="hands" class="mic" aria-pressed="false"
+                    title="Hand control: use your hands through the camera" aria-label="Hand control"><svg width="20"
+                         height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                         stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                         <path
+                              d="M8 12V5a1.5 1.5 0 0 1 3 0v6M11 4.5a1.5 1.5 0 0 1 3 0V11M14 6a1.5 1.5 0 0 1 3 0v8a7 7 0 0 1-7 7h-.6a6 6 0 0 1-4.6-2.2L3.4 16a1.6 1.6 0 0 1 2.5-2L8 15.5" />
+                    </svg></button>
                <button type="button" id="history" class="mic" data-open="talk" aria-label="Conversation"
                     title="Conversation"><svg width="18" height="18" viewBox="0 0 24 24" fill="none"
                          stroke="currentColor" stroke-width="2" aria-hidden="true">
@@ -462,8 +473,9 @@
 
      <script src="js/config.js"></script>
      <script src="js/data.js"></script>
-     <script src="js/scene.js?v=7"></script>
-     <script src="js/app.js?v=7"></script>
+     <script src="js/scene.js?v=8"></script>
+     <script src="js/app.js?v=8"></script>
+     <script src="js/hands.js?v=8"></script>
 </body>
 
 </html>

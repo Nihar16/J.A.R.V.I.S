@@ -1,6 +1,6 @@
 # J.A.R.V.I.S web dashboard
 
-A static web dashboard for Jarvis: plain HTML, CSS and JavaScript with no build step, no frameworks and nothing loaded from the internet. It runs on any web server, including a container on your Proxmox lab.
+A static web dashboard for Jarvis: plain HTML, CSS and JavaScript with no build step, no frameworks and nothing loaded from the internet (except the hand tracker, see "Hand control"). It runs on any web server, including a container on your Proxmox lab.
 
 ## Files
 
@@ -10,6 +10,8 @@ A static web dashboard for Jarvis: plain HTML, CSS and JavaScript with no build 
 | `css/style.css` | All styles. Colours are in `:root` at the top. |
 | `js/scene.js` | The network: the sparkling brain (or the humanoid, see "Form" below) in the middle (its neurons fire all the time, faster while Jarvis thinks or hears you; its colour is the Core colour until Jarvis's state calls for another, see "Brain colours" below), the regions, the orbits and the camera. Plain WebGL2, no libraries. |
 | `js/app.js` | All behaviour: panels, clock, schedule countdown, chat, files, voice, approvals, switches, emergency stop, boot screen. |
+| `js/hands.js` | Hand control: the webcam behind the network and pinch gestures as a pointer. See "Hand control" below. |
+| `get_hands.py` | Downloads the hand tracker into `js/hands/` (not in Git), so hand control works offline. |
 | `js/config.js` | Your settings. Set `apiUrl` to connect the chat to your bot. |
 | `js/data.js` | The world map (every country) and a built-in headline snapshot used until live news arrives. |
 | `data/feeds.json` | One local news outlet per country. Edit this to add or change countries. |
@@ -153,6 +155,22 @@ Approvals, the system scan, emergency stop and take control are still demo actio
 - To try the other British male voice, set `PIPER_VOICE=en_GB-northern_english_male-medium` in `docker-compose.yml` and run `docker compose up -d`.
 - Without Docker: `pip install piper-tts`, then `python3 agents/tts_server.py` (port 5000), and set `ttsUrl: "http://localhost:5000"` in `js/config.js`.
 - With Piper, the waveform follows the actual audio Jarvis is speaking.
+
+## Hand control
+
+The hand button next to the microphone turns on the webcam and shows the room, mirrored, behind the network. Google's MediaPipe hand tracker runs in the browser and follows one hand; the video never leaves the computer.
+
+| Gesture | What it does |
+|---|---|
+| Point | A ring follows the spot between your thumb and index finger; what's under it is outlined |
+| Quick pinch | Presses what's under the ring, like a click (under 0.9 s, without moving) |
+| Pinch and move | Drags: a panel by its title bar, the text in a panel to scroll it, or empty space to turn the network |
+| Open your fingers | Lets go |
+
+- Like the mic, the camera only works on `localhost` or `https://`. Over plain `http://` from another device, the button says so.
+- The tracker (about 22 MB of code and model) comes from jsDelivr, gstatic.com and storage.googleapis.com the first time, and the browser keeps a copy. To keep it on your own server instead, run `python web/get_hands.py` once from the main folder: it saves the files to `js/hands/`, which the page uses whenever it's there (Docker copies it into the image with `js/`).
+- It works best with your hand 40 cm to 1.5 m from the camera, in good light. The middle of the camera picture covers the whole screen, so you don't have to stretch to reach the edges. `REACH`, `PINCH_ON` and `PINCH_OFF` at the top of `js/hands.js` tune it.
+- Pinches become ordinary pointer events, so anything that works with a mouse works with your hand.
 
 ## Install it as an app
 
