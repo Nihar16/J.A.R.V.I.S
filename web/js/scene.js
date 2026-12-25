@@ -55,6 +55,7 @@ for(i=0;i<620;i++){var g=unit(),b=Math.pow(rnd(),6);stars.push([g[0]*7,g[1]*7,g[
  * neighbours, so sparks are always running along the links. Sizes are in brain units: half its length is 1; x points to the front */
 var BRAIN_TURN=rows(mul(about(.14,0,0),about(0,Math.PI-.30,0)));   // how it stands: from the side with the front to the left, a little from above, so both halves show
 var WAVES=[],SKIN=[],glitter=[];   // the waves that make its folds; where each part of its skin starts; the glowing dust that covers it
+var MID=.075,SIDE=.70;   // each half's middle sits this close to the centre line, so the inner faces almost touch with only a thin groove between; SIDE: how far each reaches out
 /* Its colour is the Core colour from the palette, until Jarvis's state calls for another: NET.feel(name,secs) or the mood below */
 var FEEL={danger:[1,.10,.14],good:[.16,1,.42],warn:[1,.60,.06],think:[.66,.36,1],listen:[.62,.95,1]},feeling={name:null,until:0},brainCol=[.24,.55,1],feelAmt=0,feelCol=[1,1,1];
 var folds=[],shell=[],neurons=[],links=[],sparks=[],MAXSPARK=420;
@@ -69,12 +70,12 @@ var folds=[],shell=[],neurons=[],links=[],sparks=[],MAXSPARK=420;
    py+=u*(.30*ramp(px,.38,.72)                               // the frontal lobe sits higher underneath
      -.16*bell(px,-.02,.36)                                  // the temporal lobe hangs low
      +.26*ramp(-px,.42,.80))}                                // and the back is raised over the cerebellum
-  pz=out>0?d[2]*.47*(1-.18*Math.max(px,0)*Math.max(px,0)):d[2]*.06;   // narrower at the front, flat where the halves face each other
-  return[px*.98,py+.10,pz+h*.49]}
+  pz=out>0?d[2]*SIDE*(1-.18*Math.max(px,0)*Math.max(px,0)):d[2]*.06;   // narrower at the front, flat where the halves face each other
+  return[px*.98,py+.10,pz+h*MID]}
  // which way the surface faces there, so the far side can fade and the outline glow: the halves, the cerebellum and the stem are roughly egg shapes
  function facing(p){var c,r;if(p[1]<-.30&&p[0]<-.18&&Math.abs(p[2])<.14&&p[1]<-.5){c=[p[0],p[1],0];r=[.1,9,.1]}             // the stem: straight out from its middle
   else if(p[0]<-.3&&p[1]<-.2&&p[1]-.10<-.44*Math.sqrt(Math.max(0,1-p[0]*p[0]))+.05){c=[-.62,-.40,0];r=[.30,.19,.58]}
-  else{var h=p[2]<0?-1:1;c=[0,.10,h*.49];r=[.98,p[1]>.1?.6:.44,.47]}
+  else{var h=p[2]<0?-1:1;c=[0,.10,h*MID];r=[.98,p[1]>.1?.6:.44,SIDE]}
   var n=[(p[0]-c[0])/(r[0]*r[0]),(p[1]-c[1])/(r[1]*r[1]),(p[2]-c[2])/(r[2]*r[2])],l=Math.hypot(n[0],n[1],n[2])||1;return stand([n[0]/l,n[1]/l,n[2]/l])}
  function seg(a,b,w){var m=[(a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2];folds.push(stand(a).concat(stand(b),w,facing(m)))}
  function neuron(p){var q=stand(p);neurons.push({p:q,n:facing(p),v:0,f:0,rest:0,next:[]});return q}
@@ -102,11 +103,11 @@ var folds=[],shell=[],neurons=[],links=[],sparks=[],MAXSPARK=420;
   for(a=0;a<NV;a++)for(l=0;l<NU;l++){var i=a*(NU+1)+l,j=i+NU+1;[G[i],G[i+1],G[j],G[i+1],G[j+1],G[j]].forEach(function(q){shell.push(q)})}
   SKIN.push({from:start,count:shell.length-start,mid:stand(mid)})}
  skin(function(d){return[-.62+d[0]*.29,-.40+d[1]*.18,d[2]*.56]},48,24,1,[-.62,-.40,0]);
- [-1,1].forEach(function(h){skin(function(d){var p=cortex(d,h),c=[0,.10,h*.49];return[c[0]+(p[0]-c[0])*.99,c[1]+(p[1]-c[1])*.99,c[2]+(p[2]-c[2])*.99]},96,48,0,[0,.1,h*.49])});
- // the dust: tens of thousands of small lights over the surface, thickest on the ridges of the folds, which is what makes it sparkle
+ [-1,1].forEach(function(h){skin(function(d){var p=cortex(d,h),c=[0,.10,h*MID];return[c[0]+(p[0]-c[0])*.99,c[1]+(p[1]-c[1])*.99,c[2]+(p[2]-c[2])*.99]},96,48,0,[0,.1,h*.35])});
+ // the dust: tens of thousands of small lights over the surface, in winding bands along both sides of each groove, so they trace the folds
  function dust(q,size){glitter.push(stand(q).concat(facing(q),rnd(),size))}
  for(var tries=0;glitter.length<42000&&tries<400000;tries++){var h=rnd()<.5?-1:1,d=unit(),o=d[2]*h;if(o<-.2&&rnd()<.85)continue;
-  var q=cortex(d,h),f=Math.abs(field(q));var r=Math.max(0,Math.min(1,(f-.7)/1.9));if(rnd()>.06+.94*r*r)continue;var c=[0,.10,h*.49];dust([c[0]+(q[0]-c[0])*1.005,c[1]+(q[1]-c[1])*1.005,c[2]+(q[2]-c[2])*1.005],Math.pow(rnd(),3))}
+  var q=cortex(d,h),f=Math.abs(field(q));var r=Math.exp(-(f-.85)*(f-.85)/.18);if(rnd()>.04+.96*r*r)continue;var c=[0,.10,h*MID];dust([c[0]+(q[0]-c[0])*1.005,c[1]+(q[1]-c[1])*1.005,c[2]+(q[2]-c[2])*1.005],Math.pow(rnd(),3))}
  for(i=0;i<3800;i++){var d=unit(),y=d[1];if(rnd()>.25+.75*Math.pow(Math.abs(Math.cos(y*95*.18*Math.PI)),2))continue;dust([-.62+d[0]*.295,-.40+d[1]*.183,d[2]*.565],Math.pow(rnd(),3)*.7)}
  for(i=0;i<900;i++){var a=rnd()*TAU,t=rnd();dust([-.24-.12*t+Math.cos(a)*(.10-.03*t),-.24-.74*t,Math.sin(a)*(.11-.03*t)],Math.pow(rnd(),3)*.6)}
  for(i=0;i<cand.length;i++)if(rnd()<560/cand.length)neuron(cand[i]);
@@ -337,15 +338,15 @@ var P={
   // a glassy blue body: the ridges of the folds catch the light, the grooves between them stay dark, and the outline glows
   fs:'in vec3 vL,vN;in float vK;in vec3 vC;in float vA;out vec4 o;uniform vec4 uW[14];uniform vec3 uBrain;uniform float uIgnite,uT;void main(){vec3 n=normalize(vN);float f=0.;vec3 g=vec3(0.);'
   +'if(vK<.5){for(int i=0;i<14;i++){float a=dot(uW[i].xyz,vL)+uW[i].w;f+=cos(a);g-=sin(a)*uW[i].xyz;}}else{float a=vL.y*95.+sin(vL.x*14.+vL.z*9.)*1.4;f=cos(a)*2.5;g=vec3(0.,-sin(a)*95.,0.);}'
-  +'float s=abs(f),ridge=sqrt(smoothstep(.15,2.6,s)),groove=1.-smoothstep(.05,.75,s);if(vK<.5&&abs(vL.z)>.45&&vL.x>-.42&&vL.x<.48)groove=max(groove,(1.-smoothstep(.02,.065,abs(vL.y-(.46*vL.x*vL.x-.49*vL.x-.032))))*.9);vec3 bn=normalize(n-.018*(g-dot(g,n)*n));'
+  +'float s=abs(f),ridge=sqrt(smoothstep(.15,2.6,s)),groove=1.-smoothstep(.05,.75,s);if(vK<.5&&abs(vL.z)>.5&&vL.x>-.42&&vL.x<.48)groove=max(groove,(1.-smoothstep(.02,.065,abs(vL.y-(.46*vL.x*vL.x-.49*vL.x-.032))))*.9);vec3 bn=normalize(n-.018*(g-dot(g,n)*n));'
   +'float lit=max(dot(bn,normalize(vec3(-.35,.55,.75))),0.),rim=pow(1.-abs(n.z),2.4),spec=pow(max(dot(bn,normalize(vec3(-.2,.4,1.))),0.),24.);'
-  +'vec3 c=uBrain*(.01+.045*ridge*(.2+.8*lit))*(1.-.85*groove)+uBrain*rim*rim*(.25+.20*ridge)*(1.-.6*groove)+vec3(.55,.85,1.)*spec*ridge*.30+uBrain*.04*sin(uT*.7+vL.x*3.)*ridge;'
+  +'vec3 c=uBrain*(.01+.09*ridge*(.2+.8*lit))*(1.-.95*groove)+uBrain*rim*rim*(.25+.20*ridge)*(1.-.6*groove)+vec3(.55,.85,1.)*spec*ridge*.30+uBrain*.04*sin(uT*.7+vL.x*3.)*ridge;'
   +'float a=.94*uIgnite;o=vec4(c*a,a);}'},
  glitter:{n:8,at:[['iP',3],['iN',3],['iS',2]],mode:'point',data:glitter,fs:DOT,vs:'in vec3 iP,iN;in vec2 iS;uniform vec3 uBrain;void main(){vec3 p=brain(iP);gl_Position=eye(p);float face=smoothstep(-.25,.30,(uRot*iN).z);'
   +'float tw=pow(.5+.5*sin(uT*(.8+iS.x*2.6)+iS.x*60.),5.),wave=.55+.45*sin(dot(iP,vec3(2.6,1.4,.9))*3.5-uT*1.3);'      // each twinkles at its own pace, and slow waves of light pass over
   +'gl_PointSize=(1.5+iS.y*2.8+tw*1.4)*uPx*mix(1.,uZoom,.5)*CAM/max(CAM-p.z,.5);vC=mix(uBrain,vec3(1.),.30+.45*tw);vA=low(iP.y)*(.38+.9*tw)*wave*(.30+.70*face)*deep(p.z)*uIgnite*(1.+uBusy*.3);}'},
  folds:{n:10,at:[['iA',3],['iB',3],['iW',1],['iN',3]],mode:'line',data:folds,fs:INK,vs:LINE+'in vec3 iA,iB,iN;in float iW;uniform vec3 uB,uA,uBrain;void main(){vec3 a=brain(iA),b=brain(iB);line(a,b,1.25);vec3 m=mix(iA,iB,aQ.x);float z=(uRot*iN).z,face=.10+.90*smoothstep(-.30,.35,z)+.9*pow(1.-abs(z),4.);'
-  +'vC=mix(uBrain,vec3(.8,.95,1.),.25+.2*sin(m.x*3.+m.y*2.+uT*.4));vA=low(m.y)*iW*.16*face*deep(mix(a.z,b.z,.5))*uIgnite*(1.+uBusy*.25);}'},
+  +'vC=mix(uBrain,vec3(.8,.95,1.),.25+.2*sin(m.x*3.+m.y*2.+uT*.4));vA=low(m.y)*iW*.34*face*deep(mix(a.z,b.z,.5))*uIgnite*(1.+uBusy*.25);}'},
  links:{n:7,at:[['iA',3],['iB',3],['iW',1]],mode:'line',data:links.map(function(l){return neurons[l.a].p.concat(neurons[l.b].p,1)}),fs:INK,vs:LINE+'in vec3 iA,iB;in float iW;uniform vec3 uBrain;void main(){vec3 a=brain(iA),b=brain(iB);line(a,b,.85);vC=mix(uBrain,vec3(1.),.6);vA=low(mix(iA.y,iB.y,aQ.x))*.18*deep(mix(a.z,b.z,.5))*smoothstep(-.1,.25,mix(a.z,b.z,.5)-uShift.x*0.)*uIgnite;}'},
  neurons:{n:5,at:[['iP',4],['iF',1]],mode:'point',data:null,max:Math.max(neurons.length,600),fs:DOT,vs:'in vec4 iP;in float iF;uniform vec3 uBrain;void main(){vec3 p=brain(iP.xyz);gl_Position=eye(p);float f=iP.w;gl_PointSize=(3.+f*18.)*uPx*mix(1.,uZoom,.5)*CAM/max(CAM-p.z,.5);'
   +'vC=mix(uBrain,vec3(1.),.45+f*.5);vA=low(iP.y)*(.40+f*2.6)*(.25+.75*iF)*deep(p.z)*uIgnite;}'},
