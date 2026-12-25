@@ -27,7 +27,7 @@
     if (twice || /^(<{7}|>{7}) /m.test(document.body.textContent)) notice('This page is two versions at once', ['web/index.html holds an old and a new dashboard together, which happens when a Git conflict is settled by keeping both sides. Parts of the page may not work until it\u2019s repaired. Run these in the J.A.R.V.I.S folder, then refresh:', { run: 'git fetch origin' }, { run: 'git checkout origin/main -- web' }, 'That puts back everything in the web folder, so copy anything you changed there yourself first.'])
   })();
   // If js/scene.js can't run at all, the page still works: the regions become a plain grid.
-  var NET = window.NET || (function () { var n = function () { }; document.body.classList.add('plain'); return { open: n, ignite: n, focus: n, use: n, mood: n, waiting: n, halt: n, tint: n } })();
+  var NET = window.NET || (function () { var n = function () { }; document.body.classList.add('plain'); return { open: n, ignite: n, focus: n, use: n, mood: n, waiting: n, halt: n, tint: n, feel: n } })();
   // A region lights up when Jarvis uses one of its tools. Added a tool? Put its name here.
   var REGION_TOOLS = {
     memory: 'remember forget take_note read_notes add_to_list show_list check_off',
@@ -341,9 +341,14 @@
     var files = v ? [] : pending, t = (v || inp.value).trim(); if (!t && !files.length) return;   // a button's question leaves what you were preparing alone
     if (!v) { inp.value = ''; pending = []; cards() } if (!via) via = 'TYPING'; add('me', t, 'You', files); act('YOU', t + (files.length ? (t ? ' ' : '') + '(' + named(files) + ')' : '')); open++; setS('THINKING'); setTimeout(function () { if (open && state === 'THINKING') setS('PLANNING') }, 900); answer(t, files)
   }
-  function done(t, v) { quiet = 0; open--; act('JARVIS', 'Answered: ' + v); if (!open) setS('STANDBY'); reply(t, handsFree) }
+  // The brain's colour follows what Jarvis says: red for danger, amber for a warning, green when all is well
+  var FEELS = [['danger', /\b(danger|dangerous|panic|emergency|alarm|alert|intruder|fire|smoke|leak|breach|attack|critical|urgent|failed|failure)\b/i, 6],
+    ['warn', /\b(warning|careful|caution|low battery|unusual|unknown|unlocked|left on|overdue|can't|cannot|unable)\b/i, 5],
+    ['good', /\b(all good|all is well|all clear|done|finished|success|successful|safe|secure|locked|ready|great|perfect|sorted|no problem|nothing to worry)\b/i, 3]];
+  function feel(t) { t = String(t || ''); for (var i = 0; i < FEELS.length; i++) if (FEELS[i][1].test(t)) { NET.feel(FEELS[i][0], FEELS[i][2]); return } NET.feel('good', 2) }
+  function done(t, v) { quiet = 0; open--; act('JARVIS', 'Answered: ' + v); if (!open) setS('STANDBY'); feel(t); reply(t, handsFree) }
   // It didn't get through: say why, and put everything back so you can send it again.
-  function failed(e, t, files) { open--; if (!open) setS('STANDBY'); if (!inp.value) inp.value = t; pending = files.filter(function (f) { return !f.gone }).concat(pending); cards(); act('JARVIS', e.aloud || e.message, true); reply(e.message, null, e.aloud) }
+  function failed(e, t, files) { open--; if (!open) setS('STANDBY'); NET.feel('danger', 4); if (!inp.value) inp.value = t; pending = files.filter(function (f) { return !f.gone }).concat(pending); cards(); act('JARVIS', e.aloud || e.message, true); reply(e.message, null, e.aloud) }
   function Trouble(message, aloud) { this.message = message; this.aloud = aloud }
   function trouble(s) {
     if (s === 401) return new Trouble('I need the password first. Put the value of JARVIS_WEB_TOKEN in web/js/config.js as apiToken, then refresh this page.');
