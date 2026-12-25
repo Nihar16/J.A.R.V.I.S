@@ -8,7 +8,7 @@ A static web dashboard for Jarvis: plain HTML, CSS and JavaScript with no build 
 |---|---|
 | `index.html` | The page layout. Each panel has a `<!-- SAMPLE DATA · ... -->` comment above it saying what to replace. |
 | `css/style.css` | All styles. Colours are in `:root` at the top. |
-| `js/scene.js` | The network: the brain in the middle (its neurons fire all the time, faster while Jarvis thinks or hears you), the regions, the orbits and the camera. Plain WebGL2, no libraries. |
+| `js/scene.js` | The network: the glowing blue brain in the middle (its own colour, `BRAIN_BLUE`, whatever the palette; its neurons fire all the time, faster while Jarvis thinks or hears you), the regions, the orbits and the camera. Plain WebGL2, no libraries. |
 | `js/app.js` | All behaviour: panels, clock, schedule countdown, chat, files, voice, approvals, switches, emergency stop, boot screen. |
 | `js/config.js` | Your settings. Set `apiUrl` to connect the chat to your bot. |
 | `js/data.js` | The world map (every country) and a built-in headline snapshot used until live news arrives. |
