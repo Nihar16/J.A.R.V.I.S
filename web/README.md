@@ -163,13 +163,14 @@ The hand button next to the microphone turns on the webcam and shows the room, m
 | Gesture | What it does |
 |---|---|
 | Point | A ring follows the spot between your thumb and index finger; what's under it is outlined |
-| Quick pinch | Presses what's under the ring, like a click (under 0.9 s, without moving) |
-| Pinch and move | Drags a panel by its title bar, or the text in a panel to scroll it |
+| Quick pinch | Presses what's under the ring, like a click (under 1.2 s, without moving). A button within 30 px of the ring counts |
+| Hold the ring on a button | It fills up and presses it after about a second, no pinch needed |
+| Pinch and move | Scrolls the text in a panel. Panels themselves never move |
 | Open your fingers | Lets go |
 
 - Like the mic, the camera only works on `localhost` or `https://`. Over plain `http://` from another device, the button says so.
 - The tracker (about 22 MB of code and model) comes from jsDelivr, gstatic.com and storage.googleapis.com the first time, and the browser keeps a copy. To keep it on your own server instead, run `python web/get_hands.py` once from the main folder: it saves the files to `js/hands/`, which the page uses whenever it's there (Docker copies it into the image with `js/`).
-- It works best with your hand 40 cm to 1.5 m from the camera, in good light. The middle of the camera picture covers the whole screen, so you don't have to stretch to reach the edges. `REACH`, `PINCH_ON` and `PINCH_OFF` at the top of `js/hands.js` tune it.
+- It works best with your hand 40 cm to 1.5 m from the camera, in good light. The middle of the camera picture covers the whole screen, so you don't have to stretch to reach the edges. `REACH`, `PINCH_ON`, `PINCH_OFF`, `DWELL_MS` and `NEAR` at the top of `js/hands.js` tune it. A pinch has to show in two camera pictures in a row, and a press lands where the ring was just before your fingers closed, so closing them doesn't knock it off the button.
 - While it's on, the network holds still (`NET.pin` in `js/scene.js`): no slow sway, no turning by drag, and opening a region doesn't swing it round. Turning hand control off lets it move again.
 - Pinches become ordinary pointer events, so anything that works with a mouse works with your hand.
 
