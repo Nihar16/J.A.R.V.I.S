@@ -232,6 +232,7 @@ def main():
     address = f"http://{shown}:{server.server_port}"
     print(f"J.A.R.V.I.S. web dashboard - brain: {brain.name} ({brain.model})")
     print(f"Open {address}  (this window has to stay open; Ctrl+C stops Jarvis)")
+    print("To give Jarvis his own app window and icon: Control > App > Install Jarvis")
     if args.host == "0.0.0.0" and not token:
         print("⚠️  Reachable from your network with no token. Set JARVIS_WEB_TOKEN to lock the chat.")
     if args.host in ("127.0.0.1", "localhost") and not args.no_browser:

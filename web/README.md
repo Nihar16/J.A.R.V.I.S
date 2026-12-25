@@ -18,7 +18,7 @@ A static web dashboard for Jarvis: plain HTML, CSS and JavaScript with no build 
 | `agents/news_worker.py` | Fetches each country's feed and writes `data/news.json`. |
 | `agents/stats_agent.py` | Writes CPU, RAM, storage, network and GPU usage to `data/stats.json` every 3 seconds. |
 | `fonts/` | Departure Mono (labels) and Lexend (text), both under the SIL Open Font License. |
-| `manifest.json`, `icon.svg` | Let phones and desktops install the page like an app. |
+| `manifest.json`, `icon.svg`, `icons/`, `js/install.js`, `sw.js`, `offline.html` | Install the dashboard as an app on Windows, macOS and Linux (see below). |
 | `Dockerfile`, `nginx.conf`, `docker-compose.yml` | Container setup. |
 
 ## Run it on your computer
@@ -73,7 +73,7 @@ To change the port, edit `"8080:80"` in `docker-compose.yml`.
 
 ```
 sudo mkdir -p /var/www/jarvis
-sudo cp -r index.html manifest.json icon.svg css js fonts data /var/www/jarvis/
+sudo cp -r index.html offline.html sw.js manifest.json icon.svg icons css js fonts data /var/www/jarvis/
 sudo cp nginx.conf /etc/nginx/sites-available/jarvis
 ```
 
@@ -176,7 +176,22 @@ The hand button next to the microphone turns on the webcam and shows the room, m
 
 ## Install it as an app
 
-Once it is served over `https://` (or `localhost`), Chrome and Edge show an install icon in the address bar. On a phone, use **Add to Home Screen**. It then opens in its own window like an app.
+Jarvis installs like an app on Windows, macOS and Linux: his own window with no address bar, his own icon, and a place in the Start menu, Launchpad or your app menu. Nothing extra to download; the browser does it.
+
+1. Start Jarvis: `python webserver.py` (it opens http://localhost:8000).
+2. Open **Control** (top right) and press **Install Jarvis** under **App**. The note there says what to do if your browser has no button:
+   - **Chrome or Edge** (Windows, macOS, Linux): the install icon at the right of the address bar does the same. Chrome: ⋮ > Cast, save and share > Install page as app. Edge: ... > Apps > Install this site as an app.
+   - **Safari on a Mac** (macOS 14 or newer): File > Add to Dock.
+   - **Firefox** can't install sites as apps; use Chrome or Edge for this.
+3. Open Jarvis from the Start menu or taskbar (Windows), Launchpad or the Dock (macOS), or your app menu (Linux). Right-click his icon to pin him.
+
+Good to know:
+- The app is a window onto `webserver.py`, so Jarvis has to be running. If he isn't, the window says how to start him and opens the dashboard by itself once he's back (`sw.js` and `offline.html`).
+- Opening the app again brings the window you already have to the front instead of opening a second one.
+- Installing needs a `localhost` or `https://` address. On the computer running Jarvis, `localhost` is all you need. To install it on another computer, give Jarvis an `https://` address first, for example with a reverse proxy (Caddy, nginx Proxy Manager) or Tailscale.
+- The app takes updates by itself: every file still comes from Jarvis each time, so it never shows an old dashboard.
+- To remove it: in the app window, ⋮ or ... > Uninstall; on a Mac, drag it from Applications to the Bin.
+- Icons are in `icons/` (made from `icon.svg`; `maskable-512.png` keeps a margin so round and squircle masks don't cut it, and `apple-touch-icon.png` is the one Safari uses).
 
 ## Editing panels
 

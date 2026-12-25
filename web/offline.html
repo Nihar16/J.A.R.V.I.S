@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+     <meta charset="utf-8">
+     <meta name="viewport" content="width=device-width, initial-scale=1">
+     <title>J.A.R.V.I.S</title>
+     <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9Ijk2IiBmaWxsPSIjMDYwYjEwIi8+PGNpcmNsZSBjeD0iMjU2IiBjeT0iMjU2IiByPSIxNzAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVmZTNmZiIgc3Ryb2tlLXdpZHRoPSIyMiIgc3Ryb2tlLWRhc2hhcnJheT0iNzAgMjIiLz48Y2lyY2xlIGN4PSIyNTYiIGN5PSIyNTYiIHI9IjExMCIgZmlsbD0iIzBlMmYzYiIgc3Ryb2tlPSIjYmZmNmZmIiBzdHJva2Utd2lkdGg9IjEwIi8+PHJlY3QgeD0iMjE2IiB5PSIyMTYiIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdHJhbnNmb3JtPSJyb3RhdGUoNDUgMjU2IDI1NikiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2JmZjZmZiIgc3Ryb2tlLXdpZHRoPSIxMiIvPjwvc3ZnPgo=">
+     <meta name="theme-color" content="#000000">
+     <!-- Shown by sw.js when the app opens and Jarvis can't be reached. Everything is in this one file, as nothing else is kept offline. -->
+     <style>
+          html,body{height:100%;margin:0;background:#000;color:#d8eef5;font:16px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}
+          main{min-height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:24px;box-sizing:border-box;text-align:center}
+          img{width:96px;height:96px}
+          h1{margin:0;font-size:20px;letter-spacing:.2em}
+          p{margin:0;max-width:34em;color:#8fb1bd}
+          code{display:inline-block;margin-top:4px;padding:6px 10px;border:1px solid #1f3a44;border-radius:8px;background:#06141a;color:#bff6ff;font:14px ui-monospace,Menlo,Consolas,monospace}
+          button{min-height:44px;padding:0 20px;border:1px solid #5fe3ff;border-radius:8px;background:transparent;color:#bff6ff;font:inherit;cursor:pointer}
+          button:hover{background:#0e2f3b}
+     </style>
+</head>
+
+<body>
+     <main>
+          <img src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIj48cmVjdCB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcng9Ijk2IiBmaWxsPSIjMDYwYjEwIi8+PGNpcmNsZSBjeD0iMjU2IiBjeT0iMjU2IiByPSIxNzAiIGZpbGw9Im5vbmUiIHN0cm9rZT0iIzVmZTNmZiIgc3Ryb2tlLXdpZHRoPSIyMiIgc3Ryb2tlLWRhc2hhcnJheT0iNzAgMjIiLz48Y2lyY2xlIGN4PSIyNTYiIGN5PSIyNTYiIHI9IjExMCIgZmlsbD0iIzBlMmYzYiIgc3Ryb2tlPSIjYmZmNmZmIiBzdHJva2Utd2lkdGg9IjEwIi8+PHJlY3QgeD0iMjE2IiB5PSIyMTYiIHdpZHRoPSI4MCIgaGVpZ2h0PSI4MCIgdHJhbnNmb3JtPSJyb3RhdGUoNDUgMjU2IDI1NikiIGZpbGw9Im5vbmUiIHN0cm9rZT0iI2JmZjZmZiIgc3Ryb2tlLXdpZHRoPSIxMiIvPjwvc3ZnPgo=" alt="">
+          <h1>J.A.R.V.I.S</h1>
+          <p>Jarvis isn't answering. Start him on the computer he lives on, from the Jarvis folder:</p>
+          <code>python webserver.py --no-browser</code>
+          <p>On another computer or a Raspberry Pi, check it's switched on and on the same network. This page tries again by itself.</p>
+          <button type="button" onclick="location.reload()">Try again</button>
+     </main>
+     <script>
+          // Every 5 seconds, ask if Jarvis is back; go to the dashboard as soon as he is.
+          setInterval(function () { fetch('./', { method: 'HEAD', cache: 'no-store' }).then(function (r) { if (r.ok) location.reload() }).catch(function () { }) }, 5000);
+     </script>
+</body>
+
+</html>
