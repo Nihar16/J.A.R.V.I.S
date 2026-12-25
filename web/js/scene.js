@@ -1,4 +1,4 @@
-/* The network behind everything: a glowing core, and one tangle of nodes for each thing Jarvis can do.
+/* The network behind everything: a glowing brain whose neurons keep firing, and one tangle of nodes for each thing Jarvis can do.
  * Plain WebGL2, no libraries and nothing loaded from the internet. js/app.js drives it through window.NET:
  *   NET.open(id,on)     a region grows out of the core (the boot screen opens them one by one)
  *   NET.focus(id)       fly to a region; null flies back out
@@ -7,7 +7,7 @@
  *   NET.waiting(n)      one satellite for each thing waiting for your OK
  *   NET.halt(on)        the emergency stop freezes everything
  *   NET.tint(a,b)       colours of the core, from the palette
- * window.JV_LEVEL (0..1, how loud you or Jarvis are) makes the core swell.
+ * window.JV_LEVEL (0..1, how loud you or Jarvis are) makes the brain swell and fire faster.
  *
  * Regions are the <button class="node" data-open="..."> labels in index.html; their --c is the region's colour.
  * To move one, edit PLACE below: its angle in degrees (0 = right, 90 = top), its distance and its depth.
@@ -48,6 +48,42 @@ for(var i=0;i<150;i++){var d=unit();rays.push([d[0],d[1],d[2]*.55-.12,i%5?.35+rn
  for(var i=0;i<o[3];i++){var a=i/o[3]*TAU+(rnd()-.5)*.02,row=(rnd()<.3?.035:0),b=Math.pow(rnd(),2.2);
   orbit.push([a,o[0]+row,.45+b*1.1,.011+b*.017,cz,sz,k===1?1:0,-sz*sx,cz*sx,cx])}});
 for(i=0;i<620;i++){var g=unit(),b=Math.pow(rnd(),6);stars.push([g[0]*7,g[1]*7,g[2]*7,rnd()*TAU,.35+b*.65,1.1+b*2.6])}
+
+/* ---- BRAIN ---- the core is a brain: folds drawn as lines over two halves, a cerebellum and a stem, and neurons that fire on their own
+ * and set off their neighbours, so sparks are always running along the links. Sizes are in brain units: half its length is 1 */
+var BRAIN_TURN=rows(mul(about(.42,0,0),about(0,-.62,0)));   // how it stands: a three-quarter view from a little above, so both halves and the gap between them show
+var folds=[],neurons=[],links=[],sparks=[],MAXSPARK=420;
+(function(){
+ function stand(p){var r=BRAIN_TURN;return[r[0]*p[0]+r[1]*p[1]+r[2]*p[2],r[3]*p[0]+r[4]*p[1]+r[5]*p[2],r[6]*p[0]+r[7]*p[1]+r[8]*p[2]]}
+ // a point on one half, from a direction: x to the front, y up, z out to that side
+ function cortex(d,h){var x=d[0],y=d[1],z=d[2]*h,top=y>0,
+   px=x*.98,py=y*(top?.66:.44),pz=d[2]*(z<0?.10:.44);       // flat where the halves face each other
+  py+=.07*px-(top?0:.13*Math.exp(-(px-.12)*(px-.12)/.07))+(top?0:.16*Math.exp(-(px+.72)*(px+.72)/.05));   // higher at the front, the temporal lobe hangs low, room for the cerebellum at the back
+  return[px,py+.08,pz+h*.47]}
+ function step(d,t,L){var n=[d[0]+t[0]*L,d[1]+t[1]*L,d[2]+t[2]*L],l=Math.hypot(n[0],n[1],n[2]);n=[n[0]/l,n[1]/l,n[2]/l];
+  var k=t[0]*n[0]+t[1]*n[1]+t[2]*n[2];t=[t[0]-n[0]*k,t[1]-n[1]*k,t[2]-n[2]*k];l=Math.hypot(t[0],t[1],t[2])||1;return[n,[t[0]/l,t[1]/l,t[2]/l]]}
+ function twist(d,t,a){var b=[d[1]*t[2]-d[2]*t[1],d[2]*t[0]-d[0]*t[2],d[0]*t[1]-d[1]*t[0]],c=Math.cos(a),s=Math.sin(a);return[t[0]*c+b[0]*s,t[1]*c+b[1]*s,t[2]*c+b[2]*s]}
+ function seg(a,b,w){folds.push(stand(a).concat(stand(b),w))}
+ function neuron(p){var q=stand(p);neurons.push({p:q,v:0,f:0,rest:0,next:[]});return q}
+ // the folds: wandering lines that keep turning, like the grooves on a real brain
+ [-1,1].forEach(function(h){
+  for(var s=0;s<62;s++){var d=unit();if(d[2]*h<-.25){d[2]=-d[2]}                  // few on the inner side: you hardly see it
+   var t=unit(),k=t[0]*d[0]+t[1]*d[1]+t[2]*d[2];t=[t[0]-d[0]*k,t[1]-d[1]*k,t[2]-d[2]*k];var l=Math.hypot(t[0],t[1],t[2]);t=[t[0]/l,t[1]/l,t[2]/l];
+   var bend=(rnd()-.5)*2,a=cortex(d,h),steps=14+rnd()*22,w=.55+rnd()*.45;
+   for(var j=0;j<steps;j++){bend+=(rnd()-.5)*1.5;bend*=.86;t=twist(d,t,bend*.55);var m=step(d,t,.075);d=m[0];t=m[1];var b=cortex(d,h);seg(a,b,w);
+    if(j%4===2&&rnd()<.8)neuron(b);a=b}}
+ });
+ // the cerebellum: a smaller, finely ridged ball tucked under the back
+ for(var r=0;r<9;r++){var y=-.85+r*.21,ring=Math.sqrt(1-y*y),prev=null;
+  for(var i=0;i<=40;i++){var a=i/40*TAU,p=[-.66+Math.cos(a)*.30*ring,-.40+y*.17,Math.sin(a)*.60*ring];if(prev)seg(prev,p,.45);if(i%7===3)neuron(p);prev=p}}
+ // the stem, going down from the middle
+ for(i=0;i<5;i++){var a=i/5*TAU,top=[-.30+Math.cos(a)*.09,-.30,Math.sin(a)*.10],bot=[-.40+Math.cos(a)*.07,-.98,Math.sin(a)*.08];seg(top,bot,.5);neuron([(top[0]+bot[0])/2,-.64,(top[2]+bot[2])/2])}
+ // links: each neuron reaches its nearest few, and a few long ones cross the brain
+ function dist(a,b){return Math.hypot(a.p[0]-b.p[0],a.p[1]-b.p[1],a.p[2]-b.p[2])}
+ var seen={};function link(i,j){var key=i<j?i+'-'+j:j+'-'+i;if(seen[key]||i===j)return;seen[key]=1;var L=dist(neurons[i],neurons[j]);links.push({a:i,b:j,L:L});neurons[i].next.push(j);neurons[j].next.push(i)}
+ neurons.forEach(function(n,i){var near=neurons.map(function(m,j){return[dist(n,m),j]}).sort(function(a,b){return a[0]-b[0]});
+  for(var k=1;k<=3;k++)if(near[k][0]<.42)link(i,near[k][1]);if(rnd()<.06)link(i,near[8+Math.floor(rnd()*20)][1])});
+})();
 
 /* ---- STATE ---- */
 var W=0,H=0,ppu=1,cur=null,goal=null,focus=null,free={x:0,y:0},time=0,last=0,yaw=0,pitch=0,rot=[1,0,0,0,1,0,0,0,1],ptr=[0,0],userZoom=1,held=null;
@@ -100,9 +136,11 @@ function step(dt){
  var x=goal.x,y=goal.y,z=cur.zoom*(1+(userZoom-1)*(focus?0:1));
  if(focus){var c=find(focus).C,s=CAM/Math.max(CAM-c[2]*z,.5);x=free.x/s-c[0]*z;y=free.y/s-c[1]*z}   // in the middle, however near it is
  cur.x+=(x-cur.x)*f;cur.y+=(y-cur.y)*f;cur.z=z;
+ think(dt);
  sats.forEach(function(s,i){s.on+=((s.gone?0:1)-s.on)*(1-Math.exp(-dt*(s.gone?2.4:3)))});sats=sats.filter(function(s){return!(s.gone&&s.on<.02)})}
 
 function turn(p){return[rot[0]*p[0]+rot[1]*p[1]+rot[2]*p[2],rot[3]*p[0]+rot[4]*p[1]+rot[5]*p[2],rot[6]*p[0]+rot[7]*p[1]+rot[8]*p[2]]}
+function brainSize(){return cur.blob*1.05*(.35+.65*ignite)*(1+level*.06+.012*Math.sin(time*1.3))}   // half its length, in scene units: it breathes, and swells a little when someone talks
 function spot(u){var p=turn(u);return[p[0]*cur.X,p[1]*cur.Y,p[2]*cur.Z]}   // turned first and then stretched to the screen, so it fills it and nothing runs into the camera, whichever way it stands
 function screen(p){var d=CAM-p[2]*cur.z,s=CAM/Math.max(d,.2);return[W/2+(p[0]*cur.z+cur.x)*ppu*s,H/2-(p[1]*cur.z+cur.y)*ppu*s,s]}
 
@@ -123,6 +161,20 @@ function place(dt){                                        // the labels: above 
   g.el.style.transform='translate3d('+(o.x-g.w/2).toFixed(1)+'px,'+(o.y-g.h/2).toFixed(1)+'px,0) scale('+o.s.toFixed(3)+')';
   g.el.style.opacity=al.toFixed(3);g.el.style.zIndex=20-i;g.el.style.visibility=al<.03?'hidden':'visible'})}
 
+/* ---- FIRING ---- each neuron fires now and then by itself; a firing sends a spark down every link, and a neuron that gets enough sparks
+ * in a short time fires too, so waves run across the brain. After firing a neuron rests for a moment. Busier when Jarvis is thinking or hears you */
+var fired=0;
+function fire(i){var n=neurons[i];n.f=1;n.v=0;n.rest=1+Math.random()*.8;fired++;
+ n.next.forEach(function(j){if(sparks.length<MAXSPARK){var m=neurons[j],L=Math.hypot(n.p[0]-m.p[0],n.p[1]-m.p[1],n.p[2]-m.p[2]);sparks.push({a:i,b:j,t:0,v:(.22+Math.random()*.16)/Math.max(L,.05)})}})}
+function think(dt){
+ if(halted)return;
+ if(still){neurons.forEach(function(n){n.f=.35});sparks.length=0;return}           // reduced motion: a steady glow, no flashing
+ var rate=(.035+busy*.05+level*.2+listen*.02)*ignite;
+ neurons.forEach(function(n,i){n.f*=Math.exp(-dt*4.5);n.v*=Math.exp(-dt*1.6);n.rest-=dt;if(n.rest<=0&&Math.random()<rate*dt)fire(i)});
+ var keen=Math.max(.5,Math.min(1.3,1.3-sparks.length/(190*(1+busy+level))*.5));   // fewer sparks running: neurons are easier to set off, so it never goes quiet and never floods
+ for(var i=sparks.length-1;i>=0;i--){var s=sparks[i];s.t+=s.v*dt*(1+busy*.6);if(s.t<1)continue;sparks.splice(i,1);
+  var m=neurons[s.b];if(m.rest>0)continue;m.v+=(.42+Math.random()*.6)*keen;if(m.v>=1)fire(s.b)}}
+
 /* ---- WEBGL ---- */
 var HEAD='#version 300 es\nprecision highp float;precision highp int;\n';
 var COMMON=HEAD+'uniform mat3 uRot;uniform float uT,uBlob,uZoom,uPx,uIgnite,uBusy;uniform vec2 uRes,uShift;uniform vec3 uC[8],uK[8];uniform vec4 uS[8];\n'
@@ -134,6 +186,7 @@ var COMMON=HEAD+'uniform mat3 uRot;uniform float uT,uBlob,uZoom,uPx,uIgnite,uBus
 +'float side(vec3 o){return dot(o,vec3(.33,.36,.16))+.08*sin(uT*.35+o.x*2.);}\n'          // a region shimmers from one side to the other, like oil on water
 +'float near(float z){return 1.-smoothstep(CAM-1.1,CAM-.3,z);}\n'                        // fades out what comes right up to the camera
 +'float deep(float z){return clamp(.62+z*.55,.22,1.15)*near(z);}\n'
++'uniform float uBr;vec3 brain(vec3 p){return uRot*p*uBr*uZoom+vec3(uShift,0.);}\n'          // a point of the brain, in brain units, on the screen
 +'vec3 tether(vec3 n,vec3 ctrl,float t){vec3 a=vec3(uShift,0.),m=mix(a,n,.55)+uRot*ctrl*uZoom;return mix(mix(a,m,t),mix(m,n,t),t);}\n';
 // a line is a thin ribbon facing you, soft at the edges, so it is the same width on every screen
 var LINE='in vec2 aQ;out float vY;void line(vec3 a,vec3 b,float w){float n=CAM-.22;if(a.z>n&&b.z>n){gl_Position=vec4(3.,3.,0.,1.);vY=0.;return;}'
@@ -145,9 +198,9 @@ var P={
  wires:{n:10,at:[['iA',4],['iB',4],['iM',2]],mode:'line',data:wires,fs:INK,vs:LINE+'in vec4 iA,iB;in vec2 iM;void main(){int k=int(iM.x);vec3 a=at(iA.xyz,iA.w,k),b=at(iB.xyz,iB.w,k);line(a,b,1.45+uS[k].z*.5);float z=deep(mix(a.z,b.z,.5));'
   +'vC=mix(hue(uK[k],side(mix(iA.xyz,iB.xyz,aQ.x))),vec3(1.),.03+.05*uS[k].z);vA=iM.y*z*uS[k].y*uS[k].x*(.95+.62*uS[k].z);}'},
  tethers:{n:10,at:[['iA',4],['iM',4],['iT',2]],mode:'line',data:tethers,fs:INK,vs:LINE+'in vec4 iA,iM;in vec2 iT;uniform vec3 uB;void main(){int k=int(iM.x);vec3 n=at(iA.xyz,iA.w,k);vec3 a=tether(n,iM.yzw,iT.x),b=tether(n,iM.yzw,iT.y);line(a,b,1.15);float t=mix(iT.x,iT.y,aQ.x);'
-  +'vC=mix(uB,hue(uK[k],side(iA.xyz)*t),smoothstep(.02,.40,t));vA=(.17+.30*exp(-t*7.)+.30*uS[k].z)*deep(a.z)*uS[k].y*uS[k].x*uIgnite;}'},
- rays:{n:7,at:[['iD',4],['iH',3]],mode:'line',data:rays,fs:INK,vs:LINE+'in vec4 iD;in vec3 iH;uniform vec3 uB;void main(){vec3 c=vec3(uShift,0.),d=uRot*normalize(iD.xyz);float l=iD.w*(.35+.65*uIgnite)*mix(1.,uZoom,.5)*(1.+.10*sin(uT*.9+iH.x*40.));line(c+d*.02,c+d*l,1.05);'
-  +'vC=mix(uB,hue(uK[int(iH.z)],iH.x*.6-.3),smoothstep(.0,.40,aQ.x));vA=iH.y*pow(1.-aQ.x,iD.w>1.9?1.15:1.8)*(iD.w>1.9?.36:.50)*uIgnite*(1.+uBusy*.5);}'},
+  +'vC=mix(uB,hue(uK[k],side(iA.xyz)*t),smoothstep(.02,.40,t));vA=(.17+.30*uS[k].z)*smoothstep(.04,.30,t)*deep(a.z)*uS[k].y*uS[k].x*uIgnite;}'},
+ rays:{n:7,at:[['iD',4],['iH',3]],mode:'line',data:rays,fs:INK,vs:LINE+'in vec4 iD;in vec3 iH;uniform vec3 uB;void main(){vec3 c=vec3(uShift,0.),d=uRot*normalize(iD.xyz);float l=iD.w*(.35+.65*uIgnite)*mix(1.,uZoom,.5)*(1.+.10*sin(uT*.9+iH.x*40.));line(c+d*uBr*.62*uZoom,c+d*max(l,uBr*.9*uZoom),1.05);'
+  +'vC=mix(uB,hue(uK[int(iH.z)],iH.x*.6-.3),smoothstep(.0,.40,aQ.x));vA=smoothstep(0.,.25,aQ.x)*iH.y*pow(1.-aQ.x,iD.w>1.9?1.15:1.8)*(iD.w>1.9?.22:.28)*uIgnite*(1.+uBusy*.5);}'},
  dots:{n:6,at:[['iA',4],['iM',2]],mode:'point',data:dots,fs:DOT,vs:'in vec4 iA;in vec2 iM;void main(){int k=int(iM.x);vec3 p=at(iA.xyz,iA.w,k);gl_Position=eye(p);float z=deep(p.z);gl_PointSize=max(1.5,(2.5+iM.y*2.1)*uPx*mix(1.,uZoom,.5)*CAM/max(CAM-p.z,.5));'
   +'vC=mix(hue(uK[k],side(iA.xyz)),vec3(1.),.18);vA=z*uS[k].y*uS[k].x*(.62+.25*sin(uT*1.7+iA.w*8.)+.5*uS[k].z);}'},
  pulses:{n:10,at:[['iA',4],['iM',4],['iT',2]],mode:'point',data:pulses,fs:DOT,vs:'in vec4 iA,iM;in vec2 iT;uniform float uIn[8];void main(){int k=int(iM.x);vec3 n=at(iA.xyz,iA.w,k);float s=fract(iT.x+uT*iT.y*(1.+2.2*uS[k].z)),t=mix(s,1.-s,uIn[k]);vec3 p=tether(n,iM.yzw,t);gl_Position=eye(p);'
@@ -157,12 +210,18 @@ var P={
   +'gl_PointSize=(1.+iO.w*230.+c*10.)*uPx*CAM/max(CAM-p.z,.5);vC=mix(vec3(.62,.80,1.),uTrail,c);vA=(iO.z*.95*deep(p.z*.6)+c*1.2)*uIgnite;}'},
  stars:{n:6,at:[['iP',4],['iS',2]],mode:'point',data:stars,fs:DOT,vs:'in vec4 iP;in vec2 iS;uniform mat3 uSky;void main(){vec3 p=uSky*iP.xyz+vec3(uShift*.25,0.);gl_Position=eye(p);gl_PointSize=max(1.6,iS.y*uPx);vC=mix(vec3(.62,.78,1.),vec3(1.,.84,.66),step(4.2,iP.w));vA=iS.x*(.75+.25*sin(uT*1.1+iP.w*5.));}'},
  sats:{n:4,at:[['iP',4]],mode:'point',data:null,fs:DOT,vs:'in vec4 iP;uniform vec3 uHot;void main(){gl_Position=eye(iP.xyz);gl_PointSize=(20.+7.*sin(uT*2.2+iP.x*3.))*iP.w*uPx*CAM/max(CAM-iP.z,.3);vC=uHot;vA=1.5*iP.w*near(iP.z);}'},
+ folds:{n:7,at:[['iA',3],['iB',3],['iW',1]],mode:'line',data:folds,fs:INK,vs:LINE+'in vec3 iA,iB;in float iW;uniform vec3 uB,uA;void main(){vec3 a=brain(iA),b=brain(iB);line(a,b,1.25);vec3 m=mix(iA,iB,aQ.x);'
+  +'vC=mix(uA,uB,.35+.35*sin(m.x*3.+m.y*2.+uT*.4));vA=iW*.62*deep(mix(a.z,b.z,.5))*uIgnite*(1.+uBusy*.25);}'},
+ links:{n:7,at:[['iA',3],['iB',3],['iW',1]],mode:'line',data:links.map(function(l){return neurons[l.a].p.concat(neurons[l.b].p,1)}),fs:INK,vs:LINE+'in vec3 iA,iB;in float iW;uniform vec3 uB;void main(){vec3 a=brain(iA),b=brain(iB);line(a,b,.9);vC=mix(uB,vec3(1.),.1);vA=.16*deep(mix(a.z,b.z,.5))*uIgnite;}'},
+ neurons:{n:4,at:[['iP',4]],mode:'point',data:null,max:neurons.length,fs:DOT,vs:'in vec4 iP;uniform vec3 uA,uB;void main(){vec3 p=brain(iP.xyz);gl_Position=eye(p);float f=iP.w;gl_PointSize=(1.8+f*16.)*uPx*mix(1.,uZoom,.5)*CAM/max(CAM-p.z,.5);'
+  +'vC=mix(mix(uA,uB,.5),vec3(1.),f*.7);vA=(.26+f*2.6)*deep(p.z)*uIgnite;}'},
+ sparks:{n:4,at:[['iP',4]],mode:'point',data:null,max:MAXSPARK*3,fs:DOT,vs:'in vec4 iP;uniform vec3 uB;void main(){vec3 p=brain(iP.xyz);gl_Position=eye(p);gl_PointSize=(2.+5.*iP.w)*uPx*mix(1.,uZoom,.5)*CAM/max(CAM-p.z,.5);vC=mix(uB,vec3(1.),.55);vA=iP.w*1.6*deep(p.z)*uIgnite;}'},
  core:{n:0,at:[],mode:'quad',vs:'in vec2 aQ;out vec2 vP;uniform float uR;void main(){vP=vec2(aQ.x*2.-1.,aQ.y);vec3 p=vec3(uShift,0.)+vec3(vP*uR,0.);gl_Position=eye(p);vC=vec3(0.);vA=1.;}',
   fs:'in vec2 vP;in vec3 vC;in float vA;out vec4 o;uniform float uT,uIgnite,uLevel,uBusy;uniform vec3 uA,uB,uE;float h(float n){return fract(sin(n)*43758.5453);}float n1(float x){float i=floor(x),f=fract(x);f=f*f*(3.-2.*f);return mix(h(i),h(i+1.),f);}'
   +'void main(){float r=length(vP);if(r>1.)discard;float a=atan(vP.y,vP.x)/6.2832+.5,L=uLevel*.9+uBusy*.18;'
   // thin flares: noise around the circle, two layers turning against each other
   +'float s=pow(mix(n1(fract(a+uT*.004)*220.),n1(fract(a-uT*.006)*140.+500.),.5),4.)*2.6,edge=1.-smoothstep(.55,1.,r);'
-  +'vec2 b=vec2(vP.x*1.12,vP.y-.012);float hot=exp(-dot(b,b)*(760.-380.*L))*2.8,near=exp(-r*(24.-7.*L))*1.5,mid=exp(-r*11.)*.80,wide=exp(-r*5.6)*.34;'
+  +'vec2 b=vec2(vP.x*1.12,vP.y-.012);float hot=exp(-dot(b,b)*(760.-380.*L))*(.10+.5*L),near=exp(-r*(24.-7.*L))*(.22+.4*L),mid=exp(-r*9.)*.42,wide=exp(-r*5.6)*.30;'
   // white-hot in the middle, then uB, uA and uE, and then nothing at all
   +'vec3 c=vec3(1.,.98,.95)*hot+mix(uB,vec3(1.),.15)*near+mix(uA,uB,.12)*mid+uE*wide+mix(uA,uB,n1(a*9.)*.8)*s*exp(-r*8.5)*(.46+.5*L);o=vec4(c*uIgnite*edge*(1.+L*.5),0.);}'}
 };
@@ -187,7 +246,7 @@ function setup(){
  vq=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vq);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([0,-1,1,-1,0,1,1,1]),gl.STATIC_DRAW);
  Object.keys(P).forEach(function(k){var d=P[k],g=G[k]=build(COMMON+d.vs,HEAD+d.fs);g.vao=gl.createVertexArray();gl.bindVertexArray(g.vao);
   var q=gl.getAttribLocation(g.p,'aQ');if(q>=0){gl.bindBuffer(gl.ARRAY_BUFFER,vq);gl.enableVertexAttribArray(q);gl.vertexAttribPointer(q,2,gl.FLOAT,false,0,0)}
-  if(d.at.length){g.buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);if(d.data){var flat=new Float32Array(d.data.length*d.n);d.data.forEach(function(r,i){flat.set(r,i*d.n)});gl.bufferData(gl.ARRAY_BUFFER,flat,gl.STATIC_DRAW);g.count=d.data.length}else gl.bufferData(gl.ARRAY_BUFFER,MAXSAT*16,gl.DYNAMIC_DRAW);
+  if(d.at.length){g.buf=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);if(d.data){var flat=new Float32Array(d.data.length*d.n);d.data.forEach(function(r,i){flat.set(r,i*d.n)});gl.bufferData(gl.ARRAY_BUFFER,flat,gl.STATIC_DRAW);g.count=d.data.length}else gl.bufferData(gl.ARRAY_BUFFER,(d.max||MAXSAT)*d.n*4,gl.DYNAMIC_DRAW);
    var off=0;d.at.forEach(function(a){var l=gl.getAttribLocation(g.p,a[0]);if(l>=0){gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,a[1],gl.FLOAT,false,d.n*4,off);if(d.mode==='line')gl.vertexAttribDivisor(l,1)}off+=a[1]*4})}});
  Object.keys(FX).forEach(function(k){var g=F[k]=build(SCREEN,FX[k]);g.vao=gl.createVertexArray();gl.bindVertexArray(g.vao);var l=gl.getAttribLocation(g.p,'aQ');gl.bindBuffer(gl.ARRAY_BUFFER,vq);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0)});
  gl.disable(gl.DEPTH_TEST);return true}
@@ -215,11 +274,16 @@ function paint(){
  gl.bindFramebuffer(gl.FRAMEBUFFER,glow?T.full.f:null);gl.viewport(0,0,cv.width,cv.height);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);
  gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);
  var sat=sats.slice(0,MAXSAT).map(function(s){var p=satAt(s);return[p[0]*cur.z+cur.x,p[1]*cur.z+cur.y,p[2]*cur.z,Math.min(1,s.on*1.2)]});
- ['stars','orbit','rays','tethers','core','wires','dots','pulses','sats'].forEach(function(k){
+ var br=brainSize(),live=[];sparks.forEach(function(s){var a=neurons[s.a].p,b=neurons[s.b].p;for(var j=0;j<3;j++){var t=s.t-j*.09;if(t<0)break;   // a spark and its short tail
+  live.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,Math.min(1,s.t*6)*Math.min(1,(1-s.t)*5)*(1-j*.36)])}});
+ ['stars','orbit','rays','tethers','core','links','folds','neurons','sparks','wires','dots','pulses','sats'].forEach(function(k){
   var g=G[k],u=g.u,d=P[k];gl.useProgram(g.p);gl.bindVertexArray(g.vao);
   if(u.uRot)gl.uniformMatrix3fv(u.uRot,false,m);if(u.uSky)gl.uniformMatrix3fv(u.uSky,false,far);
   if(u.uC)gl.uniform3fv(u.uC,C);if(u.uK)gl.uniform3fv(u.uK,K);if(u.uS)gl.uniform4fv(u.uS,S);if(u.uIn)gl.uniform1fv(u.uIn,I);
-  gl.uniform1f(u.uT,time);gl.uniform1f(u.uBlob,cur.blob);gl.uniform1f(u.uZoom,cur.z);gl.uniform1f(u.uPx,px);gl.uniform1f(u.uIgnite,k==='core'||k==='rays'?ignite*glare:ignite);gl.uniform1f(u.uBusy,busy);gl.uniform2f(u.uRes,cv.width,cv.height);gl.uniform2f(u.uShift,cur.x,cur.y);
+  gl.uniform1f(u.uT,time);gl.uniform1f(u.uBlob,cur.blob);gl.uniform1f(u.uZoom,cur.z);gl.uniform1f(u.uPx,px);gl.uniform1f(u.uIgnite,k==='core'||k==='rays'||k==='folds'||k==='links'||k==='neurons'||k==='sparks'?ignite*glare:ignite);gl.uniform1f(u.uBusy,busy);gl.uniform2f(u.uRes,cv.width,cv.height);gl.uniform2f(u.uShift,cur.x,cur.y);
+  if(u.uBr)gl.uniform1f(u.uBr,br);if(u.uA&&k!=='core')gl.uniform3fv(u.uA,tintA);
+  if(k==='neurons'){var nb=new Float32Array(neurons.length*4);neurons.forEach(function(n,i){nb.set(n.p,i*4);nb[i*4+3]=n.f});gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,nb);gl.drawArrays(gl.POINTS,0,neurons.length);return}
+  if(k==='sparks'){if(!live.length)return;gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array([].concat.apply([],live)));gl.drawArrays(gl.POINTS,0,live.length);return}
   if(u.uOrb)gl.uniform2f(u.uOrb,cur.X,Math.max(cur.Y,cur.X*.5));if(u.uTrail)gl.uniform3fv(u.uTrail,trail);if(u.uB)gl.uniform3fv(u.uB,tintB);if(u.uHot)gl.uniform3f(u.uHot,1,.12,.34);
   if(k==='core'){gl.uniform1f(u.uR,1.75*Math.min(1,.55+.45*W/H)*(.4+.6*ignite)*Math.pow(cur.z,.6)*(1+level*.25));gl.uniform1f(u.uLevel,Math.min(1,level+listen*.12));gl.uniform3fv(u.uA,tintA);gl.uniform3fv(u.uE,tintE);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);return}
   if(k==='sats'){if(!sat.length)return;gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array([].concat.apply([],sat)));gl.drawArrays(gl.POINTS,0,sat.length);return}
@@ -241,8 +305,12 @@ function paintFlat(){
  reg.forEach(function(g,k){
   c.strokeStyle=rgb(g.c,(.12+.25*g.act)*g.light*ignite);c.lineWidth=.8;c.beginPath();for(var i=0;i<tethers.length;i+=18)if(tethers[i][4]===k){var e=pos(tethers[i],g);c.moveTo(o[0],o[1]);c.lineTo(e[0],e[1])}c.stroke();
   c.strokeStyle=rgb(g.c,(.62+.38*g.act)*g.light);c.lineWidth=1.1;c.beginPath();for(i=0;i<wires.length;i++)if(wires[i][8]===k){var a=pos(wires[i],g),b=pos(wires[i].slice(4),g);c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1])}c.stroke()});
- c.lineWidth=.7;rays.forEach(function(r){var e=screen(turn([r[0]*r[3]*.6,r[1]*r[3]*.6,r[2]*r[3]*.3]));c.strokeStyle=rgb(reg[r[6]].c,.22*r[5]*lit);c.beginPath();c.moveTo(o[0],o[1]);c.lineTo(e[0],e[1]);c.stroke()});
- var g=c.createRadialGradient(o[0],o[1],0,o[0],o[1],big);g.addColorStop(0,'rgba(255,255,255,'+lit+')');g.addColorStop(.07,rgb(tintB,.9*lit));g.addColorStop(.15,rgb(tintA,.50*lit));g.addColorStop(.36,rgb(tintE,.17*lit));g.addColorStop(1,rgb(tintE,0));c.fillStyle=g;c.fillRect(o[0]-big,o[1]-big,big*2,big*2);
+ c.lineWidth=.7;rays.forEach(function(r){var e=screen(turn([r[0]*r[3]*.6,r[1]*r[3]*.6,r[2]*r[3]*.3]));c.strokeStyle=rgb(reg[r[6]].c,.12*r[5]*lit);c.beginPath();c.moveTo(o[0],o[1]);c.lineTo(e[0],e[1]);c.stroke()});
+ var g=c.createRadialGradient(o[0],o[1],0,o[0],o[1],big);g.addColorStop(0,rgb(tintB,.45*lit));g.addColorStop(.07,rgb(tintB,.35*lit));g.addColorStop(.15,rgb(tintA,.50*lit));g.addColorStop(.36,rgb(tintE,.17*lit));g.addColorStop(1,rgb(tintE,0));c.fillStyle=g;c.fillRect(o[0]-big,o[1]-big,big*2,big*2);
+ var br=brainSize();function bp(p){return screen(turn([p[0]*br,p[1]*br,p[2]*br]))}
+ c.strokeStyle=rgb(tintB,.45*lit);c.lineWidth=.8;c.beginPath();for(i=0;i<folds.length;i++){var a=bp(folds[i]),b=bp(folds[i].slice(3));c.moveTo(a[0],a[1]);c.lineTo(b[0],b[1])}c.stroke();
+ neurons.forEach(function(n){if(n.f<.08)return;var p=bp(n.p);c.fillStyle='rgba(255,246,230,'+(n.f*lit)+')';c.beginPath();c.arc(p[0],p[1],1+n.f*3,0,TAU);c.fill()});
+ c.fillStyle=rgb(tintB,lit);sparks.forEach(function(s){var a=neurons[s.a].p,b=neurons[s.b].p,t=s.t,p=bp([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t]);c.fillRect(p[0]-1,p[1]-1,2,2)});
  sats.forEach(function(s){var p=screen(satAt(s));c.fillStyle='rgba(255,31,87,'+s.on+')';c.beginPath();c.arc(p[0],p[1],4,0,TAU);c.fill()});
  if(halt>.02){c.globalCompositeOperation='source-over';c.fillStyle='rgba(0,0,0,'+(.55*halt)+')';c.fillRect(0,0,W,H)}}
 
@@ -295,7 +363,7 @@ var NET=window.NET={
  mood:function(s){mood=/THINKING|PLANNING|EXECUTING/.test(s);listen=s==='LISTENING'?1:0},
  waiting:function(n){var on=sats.filter(function(s){return!s.gone});while(on.length<Math.min(n,MAXSAT)){var i=on.length,s={a:i*2.1+.6,b:i*1.3,r:1.28+i*.13,v:.16+i*.035,on:0};on.push(s);sats.push(s)}while(on.length>n)on.pop().gone=true},
  halt:function(on){halted=!!on},tint:function(a,b,e){tintA=hex(a);tintB=hex(b);if(e)tintE=hex(e)},
- state:function(){return{webgl:!!gl,quality:q,focus:focus,turn:you.slice(),zoom:userZoom,regions:reg.map(function(g){return{id:g.id,open:+g.open.toFixed(2),act:+g.act.toFixed(2),at:screen(g.C)}}),satellites:sats.filter(function(s){return!s.gone}).length,halted:halted,frame:time}}
+ state:function(){return{webgl:!!gl,quality:q,focus:focus,turn:you.slice(),zoom:userZoom,regions:reg.map(function(g){return{id:g.id,open:+g.open.toFixed(2),act:+g.act.toFixed(2),at:screen(g.C)}}),satellites:sats.filter(function(s){return!s.gone}).length,brain:{neurons:neurons.length,links:links.length,sparks:sparks.length,fired:fired},halted:halted,frame:time}}
 };
 cv.addEventListener('webglcontextlost',function(e){e.preventDefault();gl=null});cv.addEventListener('webglcontextrestored',function(){try{if(setup()){glow=null;dirty=true}}catch(e){}});
 layout();requestAnimationFrame(frame);
