@@ -49,11 +49,11 @@ for(var i=0;i<150;i++){var d=unit();rays.push([d[0],d[1],d[2]*.55-.12,i%5?.35+rn
   orbit.push([a,o[0]+row,.45+b*1.1,.011+b*.017,cz,sz,k===1?1:0,-sz*sx,cz*sx,cx])}});
 for(i=0;i<620;i++){var g=unit(),b=Math.pow(rnd(),6);stars.push([g[0]*7,g[1]*7,g[2]*7,rnd()*TAU,.35+b*.65,1.1+b*2.6])}
 
-/* ---- BRAIN ---- the core is a human brain drawn in light: two halves whose folds wind like a real cortex, the deep groove along each
- * side above the temporal lobe, a finely ridged cerebellum and the stem, with neurons on it that fire on their own and set off their
+/* ---- BRAIN ---- the core is a human brain drawn in light: two halves whose folds wind like a real cortex over a dark,
+ * closed body you can't see through, a finely ridged cerebellum and the stem, with neurons on it that fire on their own and set off their
  * neighbours, so sparks are always running along the links. Sizes are in brain units: half its length is 1; x points to the front */
 var BRAIN_TURN=rows(mul(about(.30,0,0),about(0,-.40,0)));   // how it stands: mostly from the side, a little from above and in front, so both halves show
-var folds=[],neurons=[],links=[],sparks=[],MAXSPARK=420;
+var folds=[],shell=[],neurons=[],links=[],sparks=[],MAXSPARK=420;
 (function(){
  function stand(p){var r=BRAIN_TURN;return[r[0]*p[0]+r[1]*p[1]+r[2]*p[2],r[3]*p[0]+r[4]*p[1]+r[5]*p[2],r[6]*p[0]+r[7]*p[1]+r[8]*p[2]]}
  function bell(x,c,w){return Math.exp(-(x-c)*(x-c)/(w*w))}
@@ -67,9 +67,6 @@ var folds=[],neurons=[],links=[],sparks=[],MAXSPARK=420;
      +.26*ramp(-px,.42,.80))}                                // and the back is raised over the cerebellum
   pz=out>0?d[2]*.47*(1-.18*Math.max(px,0)*Math.max(px,0)):d[2]*.06;   // narrower at the front, flat where the halves face each other
   return[px*.98,py+.10,pz+h*.49]}
- // the groove along each side (the Sylvian fissure), front to back, in x and y
- var SYL=[[.46,-.16],[.26,-.10],[.06,-.06],[-.14,0],[-.30,.10],[-.38,.22]];
- function groove(x,y){var best=9;for(var i=0;i<SYL.length-1;i++){var a=SYL[i],b=SYL[i+1],dx=b[0]-a[0],dy=b[1]-a[1],t=Math.max(0,Math.min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy)));best=Math.min(best,Math.hypot(x-a[0]-dx*t,y-a[1]-dy*t))}return best}
  // which way the surface faces there, so the far side can fade and the outline glow: the halves, the cerebellum and the stem are roughly egg shapes
  function facing(p){var c,r;if(p[1]<-.30&&p[0]<-.18&&Math.abs(p[2])<.14&&p[1]<-.5){c=[p[0],p[1],0];r=[.1,9,.1]}             // the stem: straight out from its middle
   else if(p[0]<-.3&&p[1]<-.2&&p[1]-.10<-.44*Math.sqrt(Math.max(0,1-p[0]*p[0]))+.05){c=[-.62,-.40,0];r=[.30,.19,.58]}
@@ -83,9 +80,9 @@ var folds=[],neurons=[],links=[],sparks=[],MAXSPARK=420;
  function field(p){var s=0;for(var i=0;i<WAVES.length;i++){var w=WAVES[i];s+=Math.cos(w[0]*p[0]+w[1]*p[1]+w[2]*p[2]+w[3])}return s}
  var NL=320,NA=160,cand=[];
  [-1,1].forEach(function(h){
-  var P=[],V=[],O=[],E=[];
+  var P=[],V=[],O=[];
   for(var a=0;a<=NA;a++)for(var l=0;l<=NL;l++){var la=-Math.PI/2+a/NA*Math.PI,lo=l/NL*TAU,d=[Math.cos(la)*Math.cos(lo),Math.sin(la),Math.cos(la)*Math.sin(lo)],p=cortex(d,h);
-   P.push(p);V.push(field(p));O.push(d[2]*h);E.push(d[2]*h>.1?groove(p[0],p[1])-.04:1)}
+   P.push(p);V.push(field(p));O.push(d[2]*h)}
   function at(a,l){return a*(NL+1)+l}
   function mid(i,j){var t=V[i]/(V[i]-V[j]);return[P[i][0]+(P[j][0]-P[i][0])*t,P[i][1]+(P[j][1]-P[i][1])*t,P[i][2]+(P[j][2]-P[i][2])*t,O[i]+(O[j]-O[i])*t]}
   for(a=0;a<NA;a++)for(l=0;l<NL;l++){                         // marching squares: the zero line through each little square
@@ -93,11 +90,13 @@ var folds=[],neurons=[],links=[],sparks=[],MAXSPARK=420;
    for(var s=0;s<4;s++){var i0=c[s],i1=c[(s+1)%4];if((V[i0]>0)!==(V[i1]>0))e.push(mid(i0,i1))}
    for(s=0;s+1<e.length;s+=2){var A=e[s],B=e[s+1],m=[(A[0]+B[0])/2,(A[1]+B[1])/2],o=(A[3]+B[3])/2;
     if(o<-.2&&rnd()<.8)continue;                              // few on the inner face: you hardly see it
-    if(o>.15&&groove(m[0],m[1])<.035)continue;                // leave the side groove open
-    var w=(o<-.2?.4:.75+rnd()*.25);seg(A,B,w);cand.push(B)}
-   e=[];for(s=0;s<4;s++){i0=c[s];i1=c[(s+1)%4];if((E[i0]>0)!==(E[i1]>0)){var t=E[i0]/(E[i0]-E[i1]);e.push([P[i0][0]+(P[i1][0]-P[i0][0])*t,P[i0][1]+(P[i1][1]-P[i0][1])*t,P[i0][2]+(P[i1][2]-P[i0][2])*t])}}
-   if(e.length===2)seg(e[0],e[1],.9)}                       // both lips of the side groove, drawn brighter so the temporal lobe stands out
+    var w=(o<-.2?.4:.75+rnd()*.25);seg(A,B,w);cand.push(B)}}
  });
+ // the body: a closed skin under the folds, drawn dark, so the brain is whole and nothing behind it shows through
+ function skin(f,NU,NV){var G=[];for(var a=0;a<=NV;a++)for(var l=0;l<=NU;l++){var la=-Math.PI/2+a/NV*Math.PI,lo=l/NU*TAU;G.push(stand(f([Math.cos(la)*Math.cos(lo),Math.sin(la),Math.cos(la)*Math.sin(lo)])))}
+  for(a=0;a<NV;a++)for(l=0;l<NU;l++){var i=a*(NU+1)+l,j=i+NU+1;[G[i],G[i+1],G[j],G[i+1],G[j+1],G[j]].forEach(function(q){shell.push(q)})}}
+ [-1,1].forEach(function(h){skin(function(d){var p=cortex(d,h),c=[0,.10,h*.49];return[c[0]+(p[0]-c[0])*.985,c[1]+(p[1]-c[1])*.985,c[2]+(p[2]-c[2])*.985]},64,32)});
+ skin(function(d){return[-.62+d[0]*.29,-.40+d[1]*.18,d[2]*.56]},40,20);
  for(i=0;i<cand.length;i++)if(rnd()<560/cand.length)neuron(cand[i]);
  // the cerebellum: a smaller ball tucked under the back, with fine ridges running across it
  for(var r=0;r<17;r++){var y=-.92+r*.115,ring=Math.sqrt(1-y*y),prev=null;
@@ -236,6 +235,7 @@ var P={
   +'gl_PointSize=(1.+iO.w*230.+c*10.)*uPx*CAM/max(CAM-p.z,.5);vC=mix(vec3(.62,.80,1.),uTrail,c);vA=(iO.z*.95*deep(p.z*.6)+c*1.2)*uIgnite;}'},
  stars:{n:6,at:[['iP',4],['iS',2]],mode:'point',data:stars,fs:DOT,vs:'in vec4 iP;in vec2 iS;uniform mat3 uSky;void main(){vec3 p=uSky*iP.xyz+vec3(uShift*.25,0.);gl_Position=eye(p);gl_PointSize=max(1.6,iS.y*uPx);vC=mix(vec3(.62,.78,1.),vec3(1.,.84,.66),step(4.2,iP.w));vA=iS.x*(.75+.25*sin(uT*1.1+iP.w*5.));}'},
  sats:{n:4,at:[['iP',4]],mode:'point',data:null,fs:DOT,vs:'in vec4 iP;uniform vec3 uHot;void main(){gl_Position=eye(iP.xyz);gl_PointSize=(20.+7.*sin(uT*2.2+iP.x*3.))*iP.w*uPx*CAM/max(CAM-iP.z,.3);vC=uHot;vA=1.5*iP.w*near(iP.z);}'},
+ shell:{n:3,at:[['iP',3]],mode:'tris',data:shell,fs:'in vec3 vC;in float vA;out vec4 o;void main(){o=vec4(vC*vA,vA);}',vs:'in vec3 iP;uniform vec3 uA;void main(){vec3 p=brain(iP);gl_Position=eye(p);vC=uA*.05;vA=.9*uIgnite;}'},
  folds:{n:10,at:[['iA',3],['iB',3],['iW',1],['iN',3]],mode:'line',data:folds,fs:INK,vs:LINE+'in vec3 iA,iB,iN;in float iW;uniform vec3 uB,uA;void main(){vec3 a=brain(iA),b=brain(iB);line(a,b,1.25);vec3 m=mix(iA,iB,aQ.x);float z=(uRot*iN).z,face=.10+.90*smoothstep(-.30,.35,z)+.9*pow(1.-abs(z),4.);'
   +'vC=mix(uA,uB,.35+.35*sin(m.x*3.+m.y*2.+uT*.4));vA=iW*.62*face*deep(mix(a.z,b.z,.5))*uIgnite*(1.+uBusy*.25);}'},
  links:{n:7,at:[['iA',3],['iB',3],['iW',1]],mode:'line',data:links.map(function(l){return neurons[l.a].p.concat(neurons[l.b].p,1)}),fs:INK,vs:LINE+'in vec3 iA,iB;in float iW;uniform vec3 uB;void main(){vec3 a=brain(iA),b=brain(iB);line(a,b,.9);vC=mix(uB,vec3(1.),.1);vA=.08*deep(mix(a.z,b.z,.5))*uIgnite;}'},
@@ -302,17 +302,18 @@ function paint(){
  var sat=sats.slice(0,MAXSAT).map(function(s){var p=satAt(s);return[p[0]*cur.z+cur.x,p[1]*cur.z+cur.y,p[2]*cur.z,Math.min(1,s.on*1.2)]});
  var br=brainSize(),live=[];sparks.forEach(function(s){var a=neurons[s.a].p,b=neurons[s.b].p;for(var j=0;j<3;j++){var t=s.t-j*.09;if(t<0)break;   // a spark and its short tail
   live.push([a[0]+(b[0]-a[0])*t,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,Math.min(1,s.t*6)*Math.min(1,(1-s.t)*5)*(1-j*.36)])}});
- ['stars','orbit','rays','tethers','core','links','folds','neurons','sparks','wires','dots','pulses','sats'].forEach(function(k){
+ ['stars','orbit','rays','tethers','core','shell','links','folds','neurons','sparks','wires','dots','pulses','sats'].forEach(function(k){
   var g=G[k],u=g.u,d=P[k];gl.useProgram(g.p);gl.bindVertexArray(g.vao);
   if(u.uRot)gl.uniformMatrix3fv(u.uRot,false,m);if(u.uSky)gl.uniformMatrix3fv(u.uSky,false,far);
   if(u.uC)gl.uniform3fv(u.uC,C);if(u.uK)gl.uniform3fv(u.uK,K);if(u.uS)gl.uniform4fv(u.uS,S);if(u.uIn)gl.uniform1fv(u.uIn,I);
-  gl.uniform1f(u.uT,time);gl.uniform1f(u.uBlob,cur.blob);gl.uniform1f(u.uZoom,cur.z);gl.uniform1f(u.uPx,px);gl.uniform1f(u.uIgnite,k==='core'||k==='rays'||k==='folds'||k==='links'||k==='neurons'||k==='sparks'?ignite*glare:ignite);gl.uniform1f(u.uBusy,busy);gl.uniform2f(u.uRes,cv.width,cv.height);gl.uniform2f(u.uShift,cur.x,cur.y);
+  gl.uniform1f(u.uT,time);gl.uniform1f(u.uBlob,cur.blob);gl.uniform1f(u.uZoom,cur.z);gl.uniform1f(u.uPx,px);gl.uniform1f(u.uIgnite,k==='core'||k==='rays'||k==='shell'||k==='folds'||k==='links'||k==='neurons'||k==='sparks'?ignite*glare:ignite);gl.uniform1f(u.uBusy,busy);gl.uniform2f(u.uRes,cv.width,cv.height);gl.uniform2f(u.uShift,cur.x,cur.y);
   if(u.uBr)gl.uniform1f(u.uBr,br);if(u.uA&&k!=='core')gl.uniform3fv(u.uA,tintA);
   if(k==='neurons'){var nb=new Float32Array(neurons.length*5);neurons.forEach(function(n,i){var z=rot[6]*n.n[0]+rot[7]*n.n[1]+rot[8]*n.n[2];nb.set(n.p,i*5);nb[i*5+3]=n.f;nb[i*5+4]=Math.max(0,Math.min(1,(z+.3)/.6))});gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,nb);gl.drawArrays(gl.POINTS,0,neurons.length);return}
   if(k==='sparks'){if(!live.length)return;gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array([].concat.apply([],live)));gl.drawArrays(gl.POINTS,0,live.length);return}
   if(u.uOrb)gl.uniform2f(u.uOrb,cur.X,Math.max(cur.Y,cur.X*.5));if(u.uTrail)gl.uniform3fv(u.uTrail,trail);if(u.uB)gl.uniform3fv(u.uB,tintB);if(u.uHot)gl.uniform3f(u.uHot,1,.12,.34);
   if(k==='core'){gl.uniform1f(u.uR,1.75*Math.min(1,.55+.45*W/H)*(.4+.6*ignite)*Math.pow(cur.z,.6)*(1+level*.25));gl.uniform1f(u.uLevel,Math.min(1,level+listen*.12));gl.uniform3fv(u.uA,tintA);gl.uniform3fv(u.uE,tintE);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);return}
   if(k==='sats'){if(!sat.length)return;gl.bindBuffer(gl.ARRAY_BUFFER,g.buf);gl.bufferSubData(gl.ARRAY_BUFFER,0,new Float32Array([].concat.apply([],sat)));gl.drawArrays(gl.POINTS,0,sat.length);return}
+  if(k==='shell'){gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.drawArrays(gl.TRIANGLES,0,g.count);gl.blendFunc(gl.ONE,gl.ONE);return}   // covers what is behind it
   if(d.mode==='line')gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,g.count);else gl.drawArrays(gl.POINTS,0,g.count)});
  if(!glow)return;
  gl.disable(gl.BLEND);var f=T.full;                        // the glow: shrink the picture, blur it, add it back
