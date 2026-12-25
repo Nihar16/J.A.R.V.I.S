@@ -181,7 +181,7 @@ Jarvis installs like an app on Windows, macOS and Linux: his own window with no 
 1. Start Jarvis: `python webserver.py` (it opens http://localhost:8000).
 2. Open **Control** (top right) and press **Install Jarvis** under **App**. The note there says what to do if your browser has no button:
    - **Chrome or Edge** (Windows, macOS, Linux): the install icon at the right of the address bar does the same. Chrome: ⋮ > Cast, save and share > Install page as app. Edge: ... > Apps > Install this site as an app.
-   - **Safari on a Mac** (macOS 14 or newer): File > Add to Dock.
+   - **Safari on a Mac** (Safari 17 or newer, which comes with macOS 14 Sonoma): the button is called **Add to Dock** and shows the steps, because a page can't open Safari's own menu: choose File > Add to Dock in the menu bar (or the Share button > Add to Dock), then Add. Jarvis opens from the Dock, Launchpad and Spotlight in his own window, and keeps his own cookies and settings, separate from Safari. Older Safari can't do this, so update macOS or use Chrome or Edge.
    - **Firefox** can't install sites as apps; use Chrome or Edge for this.
 3. Open Jarvis from the Start menu or taskbar (Windows), Launchpad or the Dock (macOS), or your app menu (Linux). Right-click his icon to pin him.
 
@@ -190,7 +190,8 @@ Good to know:
 - Opening the app again brings the window you already have to the front instead of opening a second one.
 - Installing needs a `localhost` or `https://` address. On the computer running Jarvis, `localhost` is all you need. To install it on another computer, give Jarvis an `https://` address first, for example with a reverse proxy (Caddy, nginx Proxy Manager) or Tailscale.
 - The app takes updates by itself: every file still comes from Jarvis each time, so it never shows an old dashboard.
-- To remove it: in the app window, ⋮ or ... > Uninstall; on a Mac, drag it from Applications to the Bin.
+- To remove it: in the app window, ⋮ or ... > Uninstall. A Safari app is in your Applications folder: drag it to the Bin.
+- In a Safari app, the mic and camera ask for permission once more the first time, as it counts as a new app.
 - Icons are in `icons/` (made from `icon.svg`; `maskable-512.png` keeps a margin so round and squircle masks don't cut it, and `apple-touch-icon.png` is the one Safari uses).
 
 ## Editing panels
