@@ -36,7 +36,8 @@
     home: 'list_devices device_status control_device set_light set_temperature announce which_room',
     music: 'play_music music_control now_playing follow_me',
     world: 'morning_briefing get_weather lookup web_search open_website',
-    systems: 'system_info run_command open_app'
+    systems: 'system_info run_command open_app',
+    files: 'list_folder find_files read_file'
   };
   function regionOf(tool) { for (var k in REGION_TOOLS) if (REGION_TOOLS[k].split(' ').indexOf(tool) >= 0) return k; return null }
   function p(n) { return ('0' + n).slice(-2) }
@@ -385,6 +386,8 @@
   }
   inp.addEventListener('input', function () { if (on) return; if (state === 'STANDBY' || state === 'TYPING') setS(inp.value.trim() ? 'TYPING' : 'STANDBY') });
   $('cform').addEventListener('submit', function (e) { e.preventDefault(); send() });
+  // js/folders.js (the Files region) asks Jarvis where he is, and hands him a file to look at
+  window.jvFiles = { url: function () { return brain.asks && brain.up !== false ? brain.url : '' }, find: find, attach: function (f) { addFiles([f]) }, ask: function (t) { via = 'TYPING'; send(t) } };
   document.querySelectorAll('[data-cmd]').forEach(function (b) { b.addEventListener('click', function () { via = 'TYPING'; send(b.dataset.cmd) }) });
   document.querySelectorAll('[data-fill]').forEach(function (b) { b.addEventListener('click', function () { inp.value = b.dataset.fill; inp.focus(); setS('TYPING') }) });   // you finish the sentence
   $('scan').addEventListener('click', function () { add('me', '/system scan', 'You'); via = 'TYPING'; setS('THINKING'); setTimeout(function () { setS('PLANNING') }, 700); setTimeout(function () { setS('EXECUTING'); NET.use('systems', 2) }, 1400); act('LAB', 'System scan started.'); setTimeout(function () { reply('Scan complete. All systems look normal. (Demo)'); act('LAB', 'Scan complete. All normal.'); setS('STANDBY') }, 2500) });
@@ -487,7 +490,7 @@
     var zone = 'UTC'; try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone } catch (e) { }
     var mods = document.querySelectorAll('.ros').length, pend = $('apl').querySelectorAll('.ap').length;
     // text, result, regions that grow, and 1 for a warning; the last one looks when its turn comes
-    var steps = [['Initializing core systems', 'OK', []], ['Loading ' + mods + ' modules', 'OK', ['memory']], ['Linking Discord and Telegram', 'OK', ['inbox']], ['Calibrating voice and speech', 'READY', ['music']], ['Syncing clock: ' + zone.replace(/_/g, ' '), 'OK', ['calendar']], ['Opening world news feed: ' + news + ' countries', 'OK', ['world']], ['Checking home and lab sensors', 'OK', ['home', 'systems']], ['Reading health and business', 'OK', ['health', 'business']], ['Approvals waiting', pend + ' PENDING', ['approvals'], 1], ['Reaching my brain', '', []]];
+    var steps = [['Initializing core systems', 'OK', []], ['Loading ' + mods + ' modules', 'OK', ['memory']], ['Linking Discord and Telegram', 'OK', ['inbox']], ['Calibrating voice and speech', 'READY', ['music']], ['Syncing clock: ' + zone.replace(/_/g, ' '), 'OK', ['calendar']], ['Opening world news feed: ' + news + ' countries', 'OK', ['world']], ['Checking home and lab sensors', 'OK', ['home', 'systems']], ['Reading health and business', 'OK', ['health', 'business']], ['Indexing files and folders', 'OK', ['files']], ['Approvals waiting', pend + ' PENDING', ['approvals'], 1], ['Reaching my brain', '', []]];
     NET.open(null, false); NET.ignite(.08, true); NET.waiting(0);
     function line(t, r, w) { var d = document.createElement('div'); d.textContent = '> ' + t + ' '; var sp = document.createElement('span'); if (w) sp.className = 'w'; sp.textContent = '[' + r + ']'; d.appendChild(sp); log.appendChild(d); log.scrollTop = log.scrollHeight }
     function finish() {

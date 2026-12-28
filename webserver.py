@@ -15,6 +15,11 @@ so they are refused, exactly as in --always-on mode. Browsers let any website se
 requests to this computer, so only pages from this computer or your own network may
 talk to Jarvis. Set JARVIS_WEB_TOKEN to require "Authorization: Bearer <token>" on
 every chat message instead (put the same value in web/js/config.js as apiToken).
+
+Files: the dashboard's Files region asks /api/files for the folders in JARVIS_FILES (or your home
+folder), and /api/files/open for one file. They only look, never change anything. With no token
+they answer only a browser on this computer itself: from your phone, or through Docker, set
+JARVIS_WEB_TOKEN first, so that nobody else on your Wi-Fi can read your files.
 """
 
 import argparse
@@ -26,16 +31,24 @@ import os
 import sys
 import threading
 import webbrowser
+import shutil
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, quote, urlsplit
 
 import attachments
 import brains
+import folders
 import tools
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
 MAX_BODY = attachments.MAX_BYTES * 4 // 3 + 100_000  # files grow by a third on the way here, plus the message
+# What /api/files/open may say a file is. Anything else is sent as a download, so a web page in your
+# folders can never run as part of the dashboard.
+SHOWN = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif": "image/gif", ".webp": "image/webp",
+         ".pdf": "application/pdf", ".mp3": "audio/mpeg", ".m4a": "audio/mp4", ".wav": "audio/wav", ".ogg": "audio/ogg",
+         ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime"}
+TEXT = {".txt", ".md", ".csv", ".log", ".json", ".py", ".js", ".css", ".ini", ".yaml", ".yml", ".toml", ".xml", ".html", ".htm", ".sh", ".bat"}
 HOME_NAMES = (".local", ".localhost", ".lan", ".home", ".home.arpa", ".internal", ".localdomain")  # never a website
 
 brain = None
@@ -75,7 +88,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_header("Access-Control-Allow-Origin", origin)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        if self.path.startswith(("/data/", "/js/config.js")):
+        if self.path.startswith(("/data/", "/js/config.js", "/api/files")):
             self.send_header("Cache-Control", "no-store")
         else:  # browsers may keep a copy, but must ask if it's still good: an update never mixes with old files
             self.send_header("Cache-Control", "no-cache")
@@ -113,9 +126,48 @@ class Handler(SimpleHTTPRequestHandler):
         return self._json(status, {"error": error})
 
     def do_GET(self):
-        if self.path.split("?")[0] == "/api/health":
+        path = self.path.split("?")[0]
+        if path == "/api/health":
             return self._json(200, {"ok": True, "brain": brain.name, "model": brain.model, "files": attachments.MAX_BYTES})
+        if path in ("/api/files", "/api/files/open"):
+            return self._files(path)
         return super().do_GET()
+
+    def _files(self, path):
+        """The Files region: one folder as JSON, or one file. Read-only."""
+        if not self._authorized():
+            return self._json(401, {"error": "missing or wrong token"})
+        origin = self.headers.get("Origin")
+        if self.headers.get("Sec-Fetch-Site") == "cross-site" or (origin is not None and not token and not at_home(origin)):
+            return self._json(403, {"error": "only this dashboard may look at your files"})
+        if not token and not ipaddress.ip_address(self.client_address[0].split("%")[0]).is_loopback:
+            return self._json(403, {"error": "To see your files from another device, start Jarvis with JARVIS_WEB_TOKEN "
+                                             "set and put the same value in web/js/config.js as apiToken."})
+        asked = (parse_qs(urlsplit(self.path).query).get("path") or [""])[0]
+        try:
+            if path == "/api/files":
+                return self._json(200, folders.listing(asked))
+            f = folders.file_for_page(asked)
+            size = f.stat().st_size
+            handle = open(f, "rb")
+        except folders.NotAllowed as e:
+            return self._json(404, {"error": str(e)})
+        except OSError as e:
+            return self._json(403, {"error": f"I'm not allowed to open that ({e.strerror or e})."})
+        ext = f.suffix.lower()
+        kind = SHOWN.get(ext) or ("text/plain; charset=utf-8" if ext in TEXT else "application/octet-stream")
+        with handle:
+            self.send_response(200)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(size))
+            self.send_header("Content-Security-Policy", "sandbox")  # even opened on its own, nothing in it runs
+            self.send_header("Content-Disposition", ("inline" if kind != "application/octet-stream" else "attachment")
+                             + "; filename*=UTF-8''" + quote(f.name))
+            self.end_headers()
+            try:
+                shutil.copyfileobj(handle, self.wfile)
+            except OSError:
+                pass  # the tab was closed
 
     def do_OPTIONS(self):
         """A page from another address asks first. end_headers adds the yes, if it's one from here."""
@@ -235,6 +287,7 @@ def main():
     print("To give Jarvis his own app window and icon: Control > App > Install Jarvis")
     if args.host == "0.0.0.0" and not token:
         print("⚠️  Reachable from your network with no token. Set JARVIS_WEB_TOKEN to lock the chat.")
+        print("   Until then, Files on the dashboard only works on this computer itself.")
     if args.host in ("127.0.0.1", "localhost") and not args.no_browser:
         open_browser(address)
     try:

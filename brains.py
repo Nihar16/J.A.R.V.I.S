@@ -22,6 +22,7 @@ import smarthome  # adds smart home tools when HA_URL is set
 import music  # adds music tools when HA_URL is set (needs Music Assistant)
 import rooms  # follow me: which room you are in, from motion sensors
 import lists  # adds shopping and to-do list tools when HA_URL is set
+import folders  # files and folders on this computer (read-only)
 import tools
 import voiceid  # who is talking, if Jarvis knows their voice
 
