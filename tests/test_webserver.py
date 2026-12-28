@@ -432,3 +432,11 @@ def test_camera_windows_have_fixed_spots_and_cannot_be_dragged():
     for slot in range(4):
         assert f'.cwin[data-slot="{slot}"]' in css
     assert "draggable" not in script and not re.search(r"\.cwin[^{]*\{[^}]*cursor:\s*(grab|move)", css)
+
+
+def test_the_earth_follows_the_news():
+    """The news panel tells the Earth which country each story is from; the Earth listens for it."""
+    app, earth = read("js/app.js"), read("js/earth.js")
+    assert "'jarvis:news'" in app and "'jarvis:news'" in earth
+    assert re.search(r"lat: 80 - w\.y \* 2\.5, lon: w\.x \* 2\.5 - 180", app)  # the inverse of WORLD's x=(lon+180)/2.5, y=(80-lat)/2.5
+    assert "(lon+180)/2.5" in read("js/data.js") and "(80-lat)/2.5" in read("js/data.js")

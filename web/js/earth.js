@@ -9,6 +9,9 @@
  * a link to the stream on YouTube, and a cross. The camera list is js/cams.js.
  * The Earth is NASA's Black Marble picture of the planet at night (img/earth-night.jpg, public domain),
  * drawn with WebGL 2 by one shader that finds the sphere under every pixel: no 3D library needed.
+ * While you watch the news (the World panel is open) the Earth opens beside it by itself and turns to the country
+ * of each story as the news moves on (js/app.js sends 'jarvis:news'), marks it, and offers the closest live camera.
+ * Close it with the cross and it stays closed until you open the news again. Not on phones: no room beside the panel.
  * window.EARTH has open(), close(), show(i) (open camera i), state(), and look(lat, lon, zoom) for tests. */
 (function () {
   'use strict';
@@ -21,24 +24,56 @@
     fly = null,                                     // a flight to a place in progress
     spin = true, still = 0,                         // the slow turn when nobody touches it; when it was last touched
     gl = null, prog = null, uni = {}, ready = false, broken = '',
-    on = false, raf = 0, dirty = true, size = 0, dpr = 1, last = 0;
+    on = false, raf = 0, dirty = true, size = 0, dpr = 1, last = 0,
+    news = false, byNews = false, shooed = false, story = null, touched = -1e9;   // beside the news; opened by it; you closed it during this look at the news; the story shown
 
   // ---- OPEN AND CLOSE -----------------------------------------------------------
-  function open() {
-    if (on) return; on = true; box.hidden = false; document.body.classList.add('earth');
+  function open(auto) {
+    if (on) return setNews(watching());
+    on = true; byNews = auto === true; box.hidden = false; document.body.classList.add('earth');
     btn.classList.add('rec'); btn.setAttribute('aria-pressed', 'true'); btn.title = 'Close the 3D Earth';
-    var pc = $('pclose'); if (pc && !$('panel').hidden) pc.click();       // a panel would cover it
+    if (!watching()) { var pc = $('pclose'); if (pc && !$('panel').hidden) pc.click() }   // any panel but the news would cover it
     if (!gl && !broken) setup();
-    pinsUp(); fit(); dirty = true; last = performance.now(); raf = requestAnimationFrame(frame);
+    pinsUp(); setNews(watching()); fit(); dirty = true; last = performance.now(); raf = requestAnimationFrame(frame);
   }
   function close() {
-    if (!on) return; on = false; box.hidden = true; document.body.classList.remove('earth'); cancelAnimationFrame(raf);
+    if (!on) return; on = false; if (news) shooed = true; setNews(false); box.hidden = true; document.body.classList.remove('earth'); cancelAnimationFrame(raf);
     btn.classList.remove('rec'); btn.setAttribute('aria-pressed', 'false'); btn.title = '3D Earth and live cameras';
     shut.slice().forEach(function (w) { closeWin(w) });                     // the cameras stop with it: no hidden video playing
   }
   btn.addEventListener('click', function () { if (on) close(); else open() });
   $('eclose').addEventListener('click', close);
-  document.querySelectorAll('[data-earth]').forEach(function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); open() }) });
+  document.querySelectorAll('[data-earth]').forEach(function (b) { b.addEventListener('click', function (e) { e.stopPropagation(); shooed = false; open() }) });
+
+  // ---- WHILE YOU WATCH THE NEWS ---------------------------------------------------
+  function watching() { var m = document.querySelector('.mod[data-m="world"]'); return !$('panel').hidden && !!m && m.classList.contains('on') && window.innerWidth >= 900 }
+  function setNews(n) {
+    if (n === news) return; news = n; document.body.classList.toggle('news-earth', n); $('npin').hidden = !n || !story; $('enear').hidden = true;
+    if (n) { shut.filter(function (w) { return w.slot % 2 }).forEach(closeWin); if (story) tell(story) }   // the news panel is where the right-hand windows were
+    if (on) fit();
+  }
+  function newsChanged() {
+    if (watching()) { if (!on && !shooed) open(true); else if (on) setNews(true) }
+    else { shooed = false; if (on && byNews) close(); else setNews(false) }
+  }
+  if (window.MutationObserver) {
+    var mo = new MutationObserver(newsChanged), wm = document.querySelector('.mod[data-m="world"]');
+    mo.observe($('panel'), { attributes: true, attributeFilter: ['hidden'] }); if (wm) mo.observe(wm, { attributes: true, attributeFilter: ['class'] });
+  }
+  window.addEventListener('resize', newsChanged);
+  // a story from the news: turn there, mark the country, and offer the closest live camera if one is near enough
+  document.addEventListener('jarvis:news', function (e) { story = e.detail; if (on && news) tell(story) });
+  function tell(s) {
+    if (performance.now() - touched > 15000) look(s.lat, s.lon, Math.max(v.zoom, 1.35));   // you just turned it or picked a camera: leave it there a while
+    dirty = true;
+    var np = $('npin'); np.hidden = false; np.querySelector('span').textContent = 'NEWS \u00b7 ' + s.name; np.title = s.headline || s.name;
+    var best = -1, km = 2500; CAMS.forEach(function (c, i) { var d = far(s.lat, s.lon, c.lat, c.lon); if (d < km) { km = d; best = i } });
+    var b = $('enear'); b.hidden = best < 0; if (best >= 0) { b.dataset.cam = best; b.textContent = 'Live near ' + s.name + ': ' + CAMS[best].name }
+  }
+  function far(a, b, c, d) {   // km between two places on Earth
+    var f1 = a * D2R, f2 = c * D2R, h = Math.pow(Math.sin((f2 - f1) / 2), 2) + Math.cos(f1) * Math.cos(f2) * Math.pow(Math.sin((d - b) * D2R / 2), 2);
+    return 12742 * Math.asin(Math.min(1, Math.sqrt(h)));
+  }
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && on) close() });
 
   // ---- THE GLOBE ----------------------------------------------------------------
@@ -112,7 +147,7 @@
       var k = Math.min(1, (now - fly.t0) / fly.ms), e = k < .5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
       v.lat = fly.lat0 + (fly.lat - fly.lat0) * e; v.lon = fly.lon0 + fly.dl * e; v.zoom = fly.z0 + (fly.z - fly.z0) * e; dirty = true;
       if (k >= 1) { v.lon = wrap(v.lon); fly = null }
-    } else if (spin && !drag.on && !document.body.classList.contains('cam') && !shut.length && now - still > 4000) {
+    } else if (spin && !news && !drag.on && !document.body.classList.contains('cam') && !shut.length && now - still > 4000) {
       v.lon = wrap(v.lon + dt * 4); dirty = true;   // a slow turn, west to east as the Earth turns; never under your hand or a camera
     }
     if (!dirty) return; dirty = false; draw(); pinsAt();
@@ -138,7 +173,7 @@
     fly = { t0: performance.now(), ms: ms === undefined ? 1100 : ms, lat0: v.lat, lon0: v.lon, z0: v.zoom, lat: Math.max(-75, Math.min(75, lat)), dl: dl, z: zoom || v.zoom };
     if (!fly.ms) { v.lat = fly.lat; v.lon = wrap(v.lon + dl); v.zoom = fly.z; fly = null } dirty = true; still = performance.now();
   }
-  function zoomBy(f) { v.zoom = Math.max(ZMIN, Math.min(ZMAX, v.zoom * f)); fly = null; dirty = true; still = performance.now() }
+  function zoomBy(f) { touched = performance.now(); v.zoom = Math.max(ZMIN, Math.min(ZMAX, v.zoom * f)); fly = null; dirty = true; still = performance.now() }
 
   // ---- THE CAMERAS ON IT ----------------------------------------------------------
   function pinsUp() {
@@ -162,6 +197,8 @@
       b.classList.toggle('live', shut.some(function (w) { return w.cam === i }));
       b.classList.remove('quiet'); if (seen) at.push([x, y, b]);
     });
+    var np = $('npin');
+    if (news && story) { var q = toView(m, place(story.lat, story.lon)), nx = c + q[0] * r, ny = c - q[1] * r; np.style.transform = 'translate(' + nx.toFixed(1) + 'px,' + ny.toFixed(1) + 'px)'; np.classList.toggle('back', q[2] < .08); np.classList.toggle('left', nx > c + size * .18) }
     // two places close together: only the first keeps its name showing (the other's shows when you point at it)
     at.forEach(function (a, i) { for (var j = 0; j < i; j++) { var o = at[j]; if (!o[2].classList.contains('quiet') && Math.abs(o[1] - a[1]) < 24 && Math.abs(o[0] - a[0]) < 190) { a[2].classList.add('quiet'); break } } });
   }
@@ -174,7 +211,7 @@
     if (e.button > 0) return; touch[e.pointerId] = [e.clientX, e.clientY];
     var ids = Object.keys(touch);
     if (ids.length === 2) { drag.pinch = dist(); drag.z0 = v.zoom; return }
-    drag.on = true; drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; drag.moved = false; fly = null; still = performance.now();
+    touched = performance.now(); drag.on = true; drag.id = e.pointerId; drag.x = e.clientX; drag.y = e.clientY; drag.moved = false; fly = null; still = performance.now();
     ball.classList.add('grab');
   });
   function dist() { var a = Object.keys(touch).map(function (k) { return touch[k] }); return a.length < 2 ? 0 : Math.hypot(a[0][0] - a[1][0], a[0][1] - a[1][1]) }
@@ -197,6 +234,7 @@
   $('ezin').addEventListener('click', function () { zoomBy(1.4) });
   $('ezout').addEventListener('click', function () { zoomBy(1 / 1.4) });
   $('espin').addEventListener('click', function () { spin = !spin; this.setAttribute('aria-pressed', spin); still = 0 });
+  $('enear').addEventListener('click', function () { show(+this.dataset.cam) });
   $('enext').addEventListener('click', function () { var w = shut[shut.length - 1]; show(w ? (w.cam + 1) % CAMS.length : nearest()) });
   function nearest() {   // the camera closest to the middle of the view
     var m = matrix(), best = 0, z = -2; CAMS.forEach(function (c, i) { var p = toView(m, place(c.lat, c.lon)); if (p[2] > z) { z = p[2]; best = i } }); return best;
@@ -205,15 +243,15 @@
   // ---- CAMERA WINDOWS ---------------------------------------------------------------
   // Fixed spots, filled in this order: top left, top right, bottom left, bottom right. Windows never move.
   var shut = [];   // open windows, oldest first
-  function slots() { return window.innerWidth < 900 ? 1 : 4 }
+  function slots() { return window.innerWidth < 900 ? 1 : news ? 2 : 4 }
   function show(i) {
     if (!on) open();
-    var cam = CAMS[i]; if (!cam) return;
+    var cam = CAMS[i]; if (!cam) return; touched = performance.now();
     look(cam.lat, cam.lon, Math.max(v.zoom, 1.6));
     var have = shut.filter(function (w) { return w.cam === i })[0];
     if (have) { have.el.classList.remove('flash'); void have.el.offsetWidth; have.el.classList.add('flash'); return have }
     var max = slots(); while (shut.length >= max) closeWin(shut[0]);
-    var used = shut.map(function (w) { return w.slot }), slot = 0; while (used.indexOf(slot) >= 0) slot++;
+    var used = shut.map(function (w) { return w.slot }), slot = 0; while (used.indexOf(slot) >= 0) slot += news ? 2 : 1;   // beside the news: left-hand spots only
     var el = $('cwin').content.firstElementChild.cloneNode(true), w = { el: el, cam: -1, slot: slot };
     el.dataset.slot = slot;
     el.querySelector('.cx').addEventListener('click', function () { closeWin(w) });
@@ -223,7 +261,7 @@
   }
   // put camera i in window w; fly there too when the arrows were used
   function tune(w, i, go) {
-    var cam = CAMS[i]; w.cam = i; if (go) look(cam.lat, cam.lon, Math.max(v.zoom, 1.6));
+    var cam = CAMS[i]; w.cam = i; if (go) touched = performance.now(); if (go) look(cam.lat, cam.lon, Math.max(v.zoom, 1.6));
     w.el.querySelector('.cname').textContent = cam.name; w.el.querySelector('.cwhere').textContent = cam.where;
     w.el.setAttribute('aria-label', 'Live camera: ' + cam.name + ', ' + cam.where);
     var yt = w.el.querySelector('.cyt'), fr = w.el.querySelector('.cfrom'), f = w.el.querySelector('iframe');
@@ -241,7 +279,7 @@
   function say(t) { var s = $('vstat'); if (s) s.textContent = t }
   window.EARTH = {
     open: open, close: close, show: function (i) { return !!show(i) }, look: function (lat, lon, zoom) { look(lat, lon, zoom, 0) },
-    state: function () { return { on: on, ready: ready, broken: broken, lat: +v.lat.toFixed(2), lon: +v.lon.toFixed(2), zoom: +v.zoom.toFixed(2), windows: shut.map(function (w) { return { cam: w.cam, slot: w.slot, name: CAMS[w.cam].name } }), pins: Array.prototype.filter.call(pins.children, function (b) { return !b.classList.contains('back') }).map(function (b) { return CAMS[+b.dataset.cam].name }) } },
+    state: function () { return { on: on, news: news, story: story && story.name, near: $('enear').hidden ? '' : $('enear').textContent, ready: ready, broken: broken, lat: +v.lat.toFixed(2), lon: +v.lon.toFixed(2), zoom: +v.zoom.toFixed(2), windows: shut.map(function (w) { return { cam: w.cam, slot: w.slot, name: CAMS[w.cam].name } }), pins: Array.prototype.filter.call(pins.children, function (b) { return !b.classList.contains('back') }).map(function (b) { return CAMS[+b.dataset.cam].name }) } },
     spin: function (s) { spin = !!s }
   };
 })();
