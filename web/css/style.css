@@ -216,6 +216,60 @@ body.drop::before{content:"Drop your files to show them to Jarvis";position:fixe
 #hands.rec{border-color:var(--ok);color:color-mix(in srgb,var(--ok) 45%,#fff);box-shadow:0 0 22px color-mix(in srgb,var(--ok) 60%,transparent);animation:none}
 #vstat.bad{color:var(--warn)}
 
+/* ---- 3D EARTH ---- (js/earth.js) the globe in the middle, camera windows in four fixed spots around it. Nothing here can be dragged around. */
+#earth{position:fixed;z-index:32;top:calc(78px + env(safe-area-inset-top));left:calc(20px + env(safe-area-inset-left));right:calc(20px + env(safe-area-inset-right));bottom:200px;pointer-events:none;
+ --ww:min(380px,25vw,calc((100vh - 432px) * .889));--gs:max(200px,min(calc(100vh - 340px),calc(100vw - 2 * var(--ww) - 110px)))}
+.earth #net{opacity:.16;transition:opacity .6s}.earth .regions{display:none}
+.globe{position:absolute;left:50%;top:0;transform:translateX(-50%);display:flex;flex-direction:column;align-items:center;gap:12px;pointer-events:none}
+.ball{position:relative;width:var(--gs);height:var(--gs);border-radius:50%;touch-action:none;cursor:grab;pointer-events:auto;
+ border:1.5px solid color-mix(in srgb,var(--ice) 55%,transparent);box-shadow:0 0 6px color-mix(in srgb,var(--ice) 45%,transparent),0 0 40px color-mix(in srgb,var(--ice) 22%,transparent),inset 0 0 30px color-mix(in srgb,var(--ice) 14%,transparent);overflow:hidden}
+.ball canvas{position:absolute;inset:0;width:100%;height:100%;border-radius:50%}
+#pins{position:absolute;inset:0;pointer-events:none}
+.pin{position:absolute;left:0;top:0;width:30px;height:30px;margin:-15px 0 0 -15px;border-radius:50%;pointer-events:auto;display:grid;place-items:center}
+.pin i{width:11px;height:11px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px color-mix(in srgb,var(--ice) 80%,transparent),0 0 14px 3px var(--ice);animation:pulse 2.2s ease-in-out infinite}
+.pin span{position:absolute;left:28px;top:50%;transform:translateY(-50%);padding:2px 7px;border:1px solid color-mix(in srgb,var(--ice) 45%,transparent);border-radius:4px;background:rgba(0,0,0,.72);font:11px/1.4 var(--pixel);text-transform:uppercase;white-space:nowrap;color:var(--text);pointer-events:none}
+.pin.left span{left:auto;right:28px}
+.pin.quiet span{display:none}.pin.quiet:hover span,.pin.quiet.hov span,.pin.quiet:focus-visible span{display:block;z-index:2}
+.pin:hover i,.pin.hov i,.pin:focus-visible i{transform:scale(1.35)}.pin:hover span,.pin.hov span{border-color:var(--ice);box-shadow:0 0 12px color-mix(in srgb,var(--ice) 50%,transparent)}
+.pin.live i{background:var(--live);box-shadow:0 0 0 2px #fff,0 0 16px 4px var(--live)}
+.pin.back{visibility:hidden;pointer-events:none}
+.ebar{display:flex;align-items:center;gap:8px;pointer-events:auto}
+.etitle{margin-right:6px;font:13px var(--pixel);letter-spacing:.06em;color:var(--ice);text-shadow:0 0 10px color-mix(in srgb,var(--ice) 70%,transparent)}.etitle span{color:var(--muted);font-size:11px}
+.ebtn{display:grid;place-items:center;min-width:40px;height:40px;border:1.5px solid color-mix(in srgb,var(--ice) 55%,transparent);border-radius:50%;background:var(--box)}
+.ebtn.wide{padding:0 14px;border-radius:20px;font:11px var(--pixel);text-transform:uppercase}
+.ebtn:hover{border-color:var(--ice);box-shadow:0 0 14px color-mix(in srgb,var(--ice) 45%,transparent)}
+#espin[aria-pressed=true]{color:var(--ice);border-color:var(--ice)}
+#npin{position:absolute;left:0;top:0;width:34px;height:34px;margin:-17px 0 0 -17px;pointer-events:none;display:grid;place-items:center}
+#npin i{width:30px;height:30px;border:2px solid var(--warn);border-radius:50%;box-shadow:0 0 14px var(--warn),inset 0 0 8px var(--warn);animation:pulse 1.2s infinite}
+#npin span{position:absolute;left:34px;top:50%;transform:translateY(-50%);padding:2px 7px;border:1px solid var(--warn);border-radius:4px;background:rgba(0,0,0,.78);color:var(--warn);font:11px/1.4 var(--pixel);text-transform:uppercase;white-space:nowrap}
+#npin.left span{left:auto;right:34px}#npin.back{visibility:hidden}
+.ebtn.near{max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;border-color:var(--warn);color:var(--warn)}
+/* beside the news (World panel open): the Earth sits between the left-hand camera spots and the panel */
+.news-earth #earth{right:calc(var(--pw) + 40px + env(safe-area-inset-right));--gs:max(200px,min(calc(100vh - 340px),calc(100vw - var(--pw) - var(--ww) - 140px)))}
+.news-earth .globe{left:auto;right:0;transform:none}.news-earth #enext,.news-earth .etitle{display:none}
+#cwins{position:absolute;inset:0;pointer-events:none}
+.cwin{position:absolute;width:var(--ww);display:flex;flex-direction:column;pointer-events:auto;border:2px solid var(--ice);border-radius:8px;background:#000;overflow:hidden;
+ box-shadow:0 0 5px color-mix(in srgb,var(--ice) 55%,transparent),0 0 28px color-mix(in srgb,var(--ice) 32%,transparent)}
+.cwin[data-slot="0"]{left:0;top:0}.cwin[data-slot="1"]{right:0;top:0}.cwin[data-slot="2"]{left:0;bottom:0}.cwin[data-slot="3"]{right:0;bottom:0}
+.cwin header{display:flex;align-items:center;gap:8px;height:36px;padding:0 4px 0 11px;border-bottom:1px solid color-mix(in srgb,var(--ice) 30%,transparent);font-family:var(--pixel)}
+.cwin .dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--hot);box-shadow:0 0 9px var(--hot);animation:pulse 1.4s infinite}
+.cname{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;font-weight:400;text-transform:uppercase;letter-spacing:.03em}
+.ctag{font-size:10px;color:var(--hot);letter-spacing:.08em}
+.cx{display:grid;place-items:center;width:32px;height:32px;border-radius:6px}.cx:hover{background:color-mix(in srgb,var(--ice) 18%,transparent)}
+.cvid{position:relative;aspect-ratio:16/9;background:#02060c}.cvid iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.cwin footer{display:flex;align-items:center;gap:8px;height:38px;padding:0 4px;font-size:12px;border-top:1px solid color-mix(in srgb,var(--ice) 30%,transparent)}
+.cprev,.cnext{display:grid;place-items:center;flex:none;width:32px;height:30px;border:1px solid color-mix(in srgb,var(--ice) 45%,transparent);border-radius:6px;font-size:20px;line-height:1}.cprev:hover,.cnext:hover{border-color:var(--ice);background:color-mix(in srgb,var(--ice) 16%,transparent)}
+.cwhere{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.cwin a{flex:none;color:var(--ice);font:11px var(--pixel);text-decoration:none;text-transform:uppercase}.cwin a:hover{text-decoration:underline}
+@keyframes flash{0%,100%{box-shadow:0 0 5px color-mix(in srgb,var(--ice) 55%,transparent)}40%{box-shadow:0 0 6px #fff,0 0 46px var(--ice)}}.cwin.flash{animation:flash .8s 2}
+#earthbtn.rec{border-color:var(--ice);color:#fff;box-shadow:0 0 22px color-mix(in srgb,var(--ice) 60%,transparent);animation:none}
+.cam .cwin,.cam .ebtn{-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+@media(max-width:899px){
+ #earth{left:10px;right:10px;--gs:max(180px,min(calc(100vh - 330px),calc(100vw - 20px)))}
+ .cwin[data-slot]{left:0;right:0;top:auto;bottom:0;width:auto;max-width:520px;margin:0 auto}
+ .etitle{display:none}.ebar{order:-1}   /* a camera window covers the bottom of the globe here, not its buttons */
+}
+
 /* ---- HOLOGRAPHIC ---- (body.holo) fine dark scanlines, which only show where there is light, and lettering that doesn't quite line up */
 body.holo::after{content:"";position:fixed;inset:0;z-index:90;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(0,0,0,.09) 0 1px,transparent 1px 3px)}
 body.holo .node b,body.holo .phead h2{text-shadow:-1px 0 rgba(255,60,120,.36),1px 0 rgba(80,220,255,.36),0 0 10px color-mix(in srgb,var(--c) 85%,transparent)}
@@ -237,7 +291,7 @@ body.holo .pill b{text-shadow:-1px 0 rgba(255,80,90,.5),1px 0 rgba(90,210,255,.5
  .caption p{font-size:15px;max-height:6em}.wave{display:none}.wave.live,.wave.speak{display:flex;width:44px}.wave i:nth-child(n+13){display:none}
  .input{gap:7px}.mic{width:44px}.btn{padding:0 15px}.field{padding:0 12px}.file{width:calc(50% - 4px)}.msg .file{width:100%}
 }
-@media(max-width:479px){.input{gap:4px}.field{padding:0 10px}.btn{display:grid;place-items:center;width:44px;padding:0;flex-shrink:0}.btn svg{display:block}.btn span{display:none}}   /* an arrow, so there's room to type */
+@media(max-width:479px){.input{gap:4px}.input .mic{width:40px}.field{padding:0 10px}.btn{display:grid;place-items:center;width:44px;padding:0;flex-shrink:0}.btn svg{display:block}.btn span{display:none}}   /* an arrow, so there's room to type */
 @media(max-width:389px){.pill span{display:none}}   /* no room for Live next to the seconds */
 @media(max-width:359px){.node span{display:none}}   /* the smallest phones: names only, so the labels don't cover each other however you turn the network */
 @media(max-height:560px){.caption{min-height:52px;padding-top:8px;padding-bottom:8px}.caption p{max-height:2.8em;font-size:15px}.node span{display:none}}

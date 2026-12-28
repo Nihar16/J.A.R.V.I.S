@@ -514,6 +514,8 @@
       [].forEach.call(mkg.children, function (m) { m.classList.toggle('on', m.dataset.c === c) });
       [].forEach.call(document.querySelectorAll('#nscroll .fi'), function (f) { f.classList.toggle('on', f.dataset.c === c) });
       var w = W[c], n = data && data.countries[c]; $('wtc').textContent = (w ? w.n : c).toUpperCase(); $('wts').textContent = n ? n.source : '';
+      // the 3D Earth (js/earth.js) turns to the country while you watch the news. The map's x, y go back to degrees here
+      if (w) document.dispatchEvent(new CustomEvent('jarvis:news', { detail: { code: c, name: w.n, lat: 80 - w.y * 2.5, lon: w.x * 2.5 - 180, headline: n && n.items[0] ? n.items[0].title : '' } }));
       var l = $('wlist'); l.textContent = '';
       if (n) { n.items.slice(0, 3).forEach(function (it) { var d = el('div'); d.appendChild(headline(it)); l.appendChild(d) }) }
       else { var fs = (window.FEED_SOURCES || {})[c]; l.textContent = fs ? 'No headlines from ' + fs + ' yet. The self-hosted version fetches them every 30 minutes; this preview only has the outlets Claude could read.' : 'No local outlet set up for this country yet. Add one in data/feeds.json.' }

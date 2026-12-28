@@ -394,3 +394,49 @@ def test_the_downloaded_hand_tracker_is_the_one_the_page_asks_for():
     for name in ("vision_bundle.js", "vision_wasm_internal", "hand_landmarker.task"):
         assert name in page and name in downloader
     assert "web/js/hands/" in (WEB.parent / ".gitignore").read_text().splitlines()  # 22 MB that anyone can download again
+
+
+# ---------------------------------------------------------------- 3D Earth and live cameras
+
+def cameras():
+    """window.CAMS in js/cams.js, one dict per camera."""
+    body = re.search(r"window\.CAMS\s*=\s*\[(.*)\];", read("js/cams.js"), re.S).group(1)
+    field = r"(\w+):\s*(?:'((?:[^'\\]|\\.)*)'|(-?[\d.]+))"
+    return [{key: text or number for key, text, number in re.findall(field, row)} for row in re.findall(r"\{(.*?)\}", body)]
+
+
+def test_every_camera_has_a_place_on_earth_and_a_youtube_stream():
+    cams = cameras()
+    assert len(cams) >= 6
+    for cam in cams:
+        assert {"name", "where", "lat", "lon", "yt", "from"} <= set(cam), cam
+        assert -90 <= float(cam["lat"]) <= 90 and -180 <= float(cam["lon"]) <= 180, cam["name"]
+        assert re.fullmatch(r"[\w-]{11}", cam["yt"]), cam["name"]  # a YouTube video id
+        assert cam["from"].startswith("https://"), cam["name"]
+    assert len({c["yt"] for c in cams}) == len(cams)
+
+
+def test_the_earth_opens_from_the_talk_bar_and_its_picture_ships_with_the_page():
+    page, script, dockerfile = read("index.html"), read("js/earth.js"), read("Dockerfile")
+    start, end = page.index('id="cform"'), page.index("</form>")
+    assert 'id="earthbtn"' in page[start:end] and "data-earth" in page  # the talk bar, and the World panel
+    assert page.index('src="js/cams.js') < page.index('src="js/earth.js')
+    assert "img/earth-night.jpg" in script and (WEB / "img/earth-night.jpg").stat().st_size > 100_000
+    assert re.search(r"^COPY img\b", dockerfile, re.M)
+    assert "youtube-nocookie.com/embed/" in script  # the owners' own player, privacy-enhanced
+
+
+def test_camera_windows_have_fixed_spots_and_cannot_be_dragged():
+    """Nihar's rule for the panels holds for the camera windows too: they never move."""
+    css, script = read("css/style.css"), read("js/earth.js")
+    for slot in range(4):
+        assert f'.cwin[data-slot="{slot}"]' in css
+    assert "draggable" not in script and not re.search(r"\.cwin[^{]*\{[^}]*cursor:\s*(grab|move)", css)
+
+
+def test_the_earth_follows_the_news():
+    """The news panel tells the Earth which country each story is from; the Earth listens for it."""
+    app, earth = read("js/app.js"), read("js/earth.js")
+    assert "'jarvis:news'" in app and "'jarvis:news'" in earth
+    assert re.search(r"lat: 80 - w\.y \* 2\.5, lon: w\.x \* 2\.5 - 180", app)  # the inverse of WORLD's x=(lon+180)/2.5, y=(80-lat)/2.5
+    assert "(lon+180)/2.5" in read("js/data.js") and "(80-lat)/2.5" in read("js/data.js")
