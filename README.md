@@ -480,6 +480,8 @@ On Windows use `set JARVIS_WEB_TOKEN=pick-a-long-random-phrase` instead of `expo
 
 **Voice in the browser:** the mic uses Chrome's or Edge's own speech recognition and only works on `localhost` or `https://`. Choose **Allow** when the browser asks for the microphone. Spoken replies use the browser's voices, or Piper with the Docker setup.
 
+**Files and folders:** the **Files** region shows the folders on the computer Jarvis runs on. Open a folder in place, open a file in a new tab, or press **Ask** to hand it to Jarvis and ask about it. You can also just say "what's in my Downloads?", "find my CV" or "read notes.txt to me". Jarvis only looks: he never changes, moves or deletes a file. He sees your home folder, or the folders in `JARVIS_FILES`, and leaves hidden files (like `.ssh`) out. With no `JARVIS_WEB_TOKEN`, Files only works in a browser on that same computer; to use it from your phone or through Docker, set the token first.
+
 **Files need a few extras:** recordings are written down with Whisper, so install `requirements-voice.txt`. With Ollama, PDFs need `pip install pypdf`, and photos a model that can see (see [Telegram](#12-text-jarvis-from-your-phone-telegram)). With Claude, both work as they are.
 
 **Docker (live news, real system stats, Piper voice):** the `web/` folder also has a Docker setup for a home server. Run `python webserver.py --host 0.0.0.0` on that server, then `docker compose up -d --build` inside `web/`, and open `http://<server-ip>:8080`. See [web/README.md](web/README.md).
@@ -709,6 +711,7 @@ They also run on Windows, macOS and Linux for every pull request (see `.github/w
 | `JARVIS_FOLLOW_ME` | *(off)* | `1` to start with music following you from room to room |
 | `JARVIS_PHONE_NOTIFY` | *(off)* | Home Assistant notify service to also send place reminders to your phone, e.g. `mobile_app_pixel_8` |
 | `JARVIS_WEB_TOKEN` | *(none)* | Web dashboard: token every chat message must carry |
+| `JARVIS_FILES` | your home folder | Folders Jarvis may look in (read-only), separated by `;` on Windows and `:` elsewhere |
 | `JARVIS_DISCORD_TOKEN` | *(none)* | Your Discord bot's token, from the developer portal |
 | `JARVIS_DISCORD_USERS` | *(none)* | Discord user IDs allowed to use it, e.g. `123456789012345678` |
 | `JARVIS_DISCORD_VOICE_REPLIES` | `1` | Answer Discord voice messages out loud; `0` for text only, `always` for every message |

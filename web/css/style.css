@@ -297,3 +297,27 @@ body.holo .pill b{text-shadow:-1px 0 rgba(255,80,90,.5),1px 0 rgba(90,210,255,.5
 @media(max-height:560px){.caption{min-height:52px;padding-top:8px;padding-bottom:8px}.caption p{max-height:2.8em;font-size:15px}.node span{display:none}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01s!important;animation-iteration-count:1!important;transition-duration:.01s!important}}
 
+
+/* files: the Files region's folders. Folders open in place; each file has Open and Ask */
+.froots{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}
+.froot{min-height:32px;padding:4px 11px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:7px;font:12px var(--pixel)}
+.froot.on,.froot:hover{background:color-mix(in srgb,var(--c) 22%,transparent)}
+.fbar{display:flex;gap:8px;align-items:center}
+#fup{display:grid;place-items:center;width:40px;height:40px;flex-shrink:0;border:1px solid color-mix(in srgb,var(--c) 52%,transparent);border-radius:8px}
+#fup:hover:not(:disabled){background:color-mix(in srgb,var(--c) 22%,transparent)}#fup:disabled{opacity:.35;cursor:default}
+.ffind{flex:1;min-width:0;height:40px;padding:0 12px;border:1px solid color-mix(in srgb,var(--c) 40%,transparent);border-radius:8px;background:#000;font-size:14px}
+.fpath{margin:8px 0 6px;font:11px/1.5 var(--pixel);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;direction:rtl;text-align:left}
+.flist{margin:0 -8px;padding:0;list-style:none}
+.fi{display:flex;align-items:center;gap:6px;border-radius:6px}
+.fi:hover{background:color-mix(in srgb,var(--c) 12%,transparent)}
+.fopen{flex:1;min-width:0;border-radius:6px}
+.frow{display:flex;align-items:center;gap:10px;flex:1;min-width:0;padding:7px 8px;min-height:44px}
+.frow i{display:grid;place-items:center;width:38px;height:28px;flex-shrink:0;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:5px;font:9.5px var(--pixel);font-style:normal;color:color-mix(in srgb,var(--c) 75%,#fff)}
+.fi.dir .frow i{border:0;color:var(--c)}
+.frow span{display:flex;flex-direction:column;min-width:0}
+.frow b{font-weight:500;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.frow small{font:11px var(--pixel);color:var(--muted)}
+.fact{flex-shrink:0;min-height:32px;padding:4px 10px;border:1px solid color-mix(in srgb,var(--c) 45%,transparent);border-radius:7px;font:11px var(--pixel)}
+.fact:last-child{margin-right:6px}
+.fact:hover:not(:disabled){background:color-mix(in srgb,var(--c) 24%,transparent)}.fact:disabled{opacity:.4}
+.flist+.hint{padding-top:8px}

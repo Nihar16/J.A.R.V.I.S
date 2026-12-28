@@ -80,6 +80,8 @@
                     activity</span></button>
           <button type="button" class="node" data-open="business" style="--c:#c8ff3a"><b>BUSINESS</b><span>money ·
                     clients</span></button>
+          <button type="button" class="node" data-open="files" style="--c:#c9d4e8"><b>FILES</b><span>files ·
+                    folders</span></button>
           <button type="button" class="node" data-open="approvals" style="--c:#ff2f62"><b>APPROVALS</b><span><i
                          class="nb">3</i> waiting on you</span></button>
      </nav>
@@ -373,6 +375,35 @@
                          reminders above are real.</p>
                </section>
 
+               <section class="mod" data-m="files">
+                    <div class="asks"><button type="button" class="ask"
+                              data-cmd="What's in my Downloads folder?">What's in Downloads?</button><button
+                              type="button" class="ask" data-cmd="What files did I change most recently in Documents?">Latest
+                              in Documents?</button><button type="button" class="ask" data-fill="Find the file ">Find a
+                              file…</button><button type="button" class="ask" data-fill="Read the file ">Read a file to
+                              me…</button></div>
+                    <!-- The folders on the computer Jarvis runs on, from /api/files (webserver.py, folders.py). Read-only.
+                    With no Jarvis to ask, js/folders.js shows a few sample folders and says so. -->
+                    <div class="card">
+                         <div class="hd"><span id="fwhere">Folders</span><span class="tg" id="ftag">—</span></div>
+                         <div class="bd">
+                              <div class="froots" id="froots" role="group" aria-label="Places"></div>
+                              <div class="fbar"><button type="button" id="fup" aria-label="Up one folder"><svg width="16"
+                                             height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                                             stroke-width="2.2" aria-hidden="true">
+                                             <path d="M12 19V5M5 12l7-7 7 7" />
+                                        </svg></button><input type="search" id="ffind" class="ffind"
+                                        placeholder="Filter this folder" aria-label="Filter this folder"
+                                        autocomplete="off"></div>
+                              <p class="fpath" id="fpath"></p>
+                              <ul class="flist" id="flist" aria-label="Files and folders"></ul>
+                              <p class="hint" id="fnote" hidden></p>
+                         </div>
+                    </div>
+                    <p class="sample" id="fsample">Jarvis can only look at your files: he never changes, moves or deletes
+                         them. Hidden files (like .ssh) are left out. Pick the folders he sees with JARVIS_FILES.</p>
+               </section>
+
                <section class="mod" data-m="approvals">
                     <!-- SAMPLE DATA · Approvals: each <div class="ap"> is one item. <b> = module name (must match an id="rs-NAME" in the roster), <i> = risk (class "h" = high). Approve/Deny are wired in js/app.js (resolve()). -->
                     <div class="card">
@@ -622,6 +653,7 @@
      <script src="js/install.js?v=12"></script>
      <script src="js/cams.js?v=12"></script>
      <script src="js/earth.js?v=12"></script>
+     <script src="js/folders.js?v=13"></script>
 </body>
 
 </html>
