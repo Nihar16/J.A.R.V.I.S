@@ -2,6 +2,7 @@
 
 import json
 import os
+import re
 import threading
 from functools import partial
 from http.server import ThreadingHTTPServer
@@ -127,3 +128,25 @@ def test_without_a_token_only_this_computer_sees_files(site, monkeypatch):
     monkeypatch.setattr(webserver.Handler, "_files", from_phone)
     r = request(site, "GET", "/api/files")
     assert r.status == 403 and "JARVIS_WEB_TOKEN" in json.loads(r.read())["error"]
+
+
+@pytest.mark.parametrize("name, value", [("X-Forwarded-For", "192.168.1.30"), ("Forwarded", "for=192.168.1.30"), ("X-Real-IP", "192.168.1.30"),
+                                         ("Via", "1.1 caddy"), ("Host", "pc.tail1234.ts.net"), ("Host", "evil.example:8000")])
+def test_without_a_token_nobody_gets_files_through_a_program_in_between(site, monkeypatch, name, value):
+    """nginx, Caddy or Tailscale on this computer ask from this computer, but for somebody else. And a website
+    can point its own name at this computer: the browser then asks from here too, with that name as the Host."""
+    for path in ("/api/files", "/api/files/open?path=notes.txt"):
+        response = request(site, "GET", path, **{name.replace("-", "_"): value})
+        assert response.status == 403 and "JARVIS_WEB_TOKEN" in json.loads(response.read())["error"]
+    monkeypatch.setattr(webserver, "token", "secret")
+    assert request(site, "GET", "/api/files", Authorization="Bearer secret", **{name.replace("-", "_"): value}).status == 200
+
+
+@pytest.mark.parametrize("host", ["localhost:8000", "127.0.0.1:8000", "[::1]:8000", "my-pc:8000", "my-pc.local:8000"])
+def test_every_way_to_open_the_page_on_this_computer_still_works(site, host):
+    assert request(site, "GET", "/api/files", Host=host).status == 200
+
+
+def test_the_nginx_setup_says_who_asked():
+    api = re.search(r"location /api/ \{(.*?)\}", (WEB / "nginx.conf").read_text(encoding="utf-8"), re.S).group(1)
+    assert "proxy_set_header X-Forwarded-For $remote_addr;" in api

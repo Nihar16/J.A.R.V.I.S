@@ -113,9 +113,15 @@ Files go along in the same message, up to 10 of them and 20 MB together (`attach
 {"text": "Is this trip within my budget?", "files": [{"name": "trip.docx", "data": "UEsDBBQ..."}]}
 ```
 
-`GET api/health` says whether Jarvis is there and how many bytes of files he takes: `{"ok": true, "brain": "claude", "model": "...", "files": 20000000}`. The page asks for it every minute, and every 5 seconds while he's away.
+`GET api/health` says whether Jarvis is there and how many bytes of files he takes: `{"ok": true, "brain": "claude", "model": "...", "files": 20000000, "notices": true}`. The page asks for it every minute, and every 5 seconds while he's away.
 
-Your own backend can send either kind of answer, and doesn't need a health page. To take files, it has to read `files`.
+Reminders and timers come through `GET api/notices?shown=<id>`. The answer waits until there is something to say, or 25 seconds, and then the page asks again. `shown` is the id of the last one the page has shown:
+
+```
+{"notices": [{"id": 1766512920000, "text": "Reminder: take the pizza out"}]}
+```
+
+Your own backend can send either kind of answer, and doesn't need a health page. To take files, it has to read `files`. To say something by itself, it needs `"notices": true` in its health page.
 
 If `JARVIS_WEB_TOKEN` is set, put the same value in `apiToken`; the page sends it as `Authorization: Bearer <token>`. Anyone who can load the page can read it, so only use it on a private network.
 

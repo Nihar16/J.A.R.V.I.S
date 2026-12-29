@@ -37,6 +37,31 @@ approve = None   # set to approval.VoicePin when JARVIS_VOICE_PIN is set in a ha
 # chat (or refused when it's None), never by the voice PIN or the keyboard of the computer.
 local = threading.local()
 
+
+
+def claim(job):
+    """Several Jarvises can run on one computer (the voice, the website, a bot), but some jobs need only one of them.
+    Returns something to hold on to while this one does the job, or None while another one does. It ends with
+    close(), or when this program stops, however that happens."""
+    try:
+        handle = open(DATA_DIR / f"{job}.lock", "ab")
+    except OSError:  # read-only, or a program like OneDrive is busy with it: carry on as if alone
+        return open(os.devnull, "ab")
+    try:
+        if OS == "Windows":
+            import msvcrt
+            msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+            fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except (BlockingIOError, PermissionError):
+        handle.close()
+        return None
+    except OSError:
+        pass  # a disk that can't do this, like some network drives: carry on as if alone
+    return handle
+
+
 TOOLS = {}  # name -> {"description", "parameters", "func"}
 
 

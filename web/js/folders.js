@@ -110,6 +110,7 @@
   up.addEventListener('click', function () { if (S.dir && S.dir.parent) go(S.dir.parent) });
   filt.addEventListener('input', draw);
   filt.addEventListener('keydown', function (e) { if (e.key === 'Enter' && filt.value.trim() && J().ask && S.live) { J().ask('Find the file ' + filt.value.trim()); filt.value = ''; draw() } });   // not here? Jarvis looks everywhere
-  new MutationObserver(function () { if (mod.classList.contains('on') && (!S.shown || S.live === false)) first()   // still no Jarvis? look again each time it opens }).observe(mod, { attributes: true, attributeFilter: ['class'] });
+  // Still no Jarvis? Look again each time it opens
+  new MutationObserver(function () { if (mod.classList.contains('on') && (!S.shown || S.live === false)) first() }).observe(mod, { attributes: true, attributeFilter: ['class'] });
   window.FOLDERS = { go: go, state: function () { return { live: S.live, path: S.dir && S.dir.path, items: S.dir ? S.dir.items.length : 0, shown: list.children.length } } };
 })();

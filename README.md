@@ -480,7 +480,7 @@ On Windows use `set JARVIS_WEB_TOKEN=pick-a-long-random-phrase` instead of `expo
 
 **Voice in the browser:** the mic uses Chrome's or Edge's own speech recognition and only works on `localhost` or `https://`. Choose **Allow** when the browser asks for the microphone. Spoken replies use the browser's voices, or Piper with the Docker setup.
 
-**Files and folders:** the **Files** region shows the folders on the computer Jarvis runs on. Open a folder in place, open a file in a new tab, or press **Ask** to hand it to Jarvis and ask about it. You can also just say "what's in my Downloads?", "find my CV" or "read notes.txt to me". Jarvis only looks: he never changes, moves or deletes a file. He sees your home folder, or the folders in `JARVIS_FILES`, and leaves hidden files (like `.ssh`) out. With no `JARVIS_WEB_TOKEN`, Files only works in a browser on that same computer; to use it from your phone or through Docker, set the token first.
+**Files and folders:** the **Files** region shows the folders on the computer Jarvis runs on. Open a folder in place, open a file in a new tab, or press **Ask** to hand it to Jarvis and ask about it. You can also just say "what's in my Downloads?", "find my CV" or "read notes.txt to me". Jarvis only looks: he never changes, moves or deletes a file. He sees your home folder, or the folders in `JARVIS_FILES`, and leaves hidden files (like `.ssh`) out. With no `JARVIS_WEB_TOKEN`, Files only works in a browser on that same computer; to use it from your phone, through Docker or with a program in between (nginx, Caddy, Tailscale), set the token first.
 
 **Files need a few extras:** recordings are written down with Whisper, so install `requirements-voice.txt`. With Ollama, PDFs need `pip install pypdf`, and photos a model that can see (see [Telegram](#12-text-jarvis-from-your-phone-telegram)). With Claude, both work as they are.
 
@@ -509,6 +509,8 @@ This uses your phone's location, through the free [Home Assistant Companion app]
 - **Try it without a phone:** with the demo house (`HA_URL=demo`), set a reminder, then type `/pretend home` (or `work`, `gym`, `away`) to pretend you've moved.
 
 Reminders are saved in `data/reminders.json`, so they survive restarts. If Jarvis was off when one was due, it gives it when it starts again (*"Reminder from today at 6:00 PM: call Mom"*), unless it's more than 12 hours late. Today's remaining reminders are also part of the morning briefing. Short timers (*"a 10 minute timer"*) still work as before, but they're forgotten if Jarvis restarts.
+
+**On the website,** he shows and says them on every open page, even in a tab you can't see. With no page open, they wait until you open one. If the voice or a bot runs on the same computer too, that one gives the reminders, and the page only its own timers.
 
 ## 11. Approve risky actions by voice
 

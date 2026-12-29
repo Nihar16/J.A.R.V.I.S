@@ -1,6 +1,6 @@
 /* J.A.R.V.I.S behaviour. The network itself is js/scene.js; this file tells it what to do.
  * Sections: a page that needs repairing, palette, clock + schedule countdown, voice states,
- * the card above the input, voice (speak), finding Jarvis, files, chat (send/answer), voice input (listen),
+ * the card above the input, voice (speak), finding Jarvis, files, chat (send/answer), voice input (listen), reminders,
  * approvals (resolve/counts), switches, emergency stop, panels, boot screen, news, system resources.
  * Demo-only actions say "(Demo)" in their reply: replace those with calls to
  * your backend when you wire it up.
@@ -253,7 +253,7 @@
   }
   function find() {
     if (looking || !brain.asks) return looking || Promise.resolve(); var l = [CFG.apiUrl]; if (/^\/?api\/chat\/?$/.test(CFG.apiUrl) && location.protocol === 'http:' && location.port !== '8000') l.push('http://' + location.hostname + ':8000/api/chat');
-    looking = (function next(i) { return health(l[i]).then(function (h) { brain.url = l[i]; brain.takes = h.ok && h.brain ? h.files || 0 : MAX_BYTES; connected(true, h.ok || l[i] === brain.answered ? 'Live' : '') }, function () { if (i + 1 < l.length) return next(i + 1); brain.url = CFG.apiUrl; connected(false, 'Offline') }) })(0)
+    looking = (function next(i) { return health(l[i]).then(function (h) { brain.url = l[i]; brain.takes = h.ok && h.brain ? h.files || 0 : MAX_BYTES; connected(true, h.ok || l[i] === brain.answered ? 'Live' : ''); if (h.notices) hear() }, function () { if (i + 1 < l.length) return next(i + 1); brain.url = CFG.apiUrl; connected(false, 'Offline') }) })(0)
       .then(function () { looking = null; clearTimeout(again); again = setTimeout(find, brain.up ? 60000 : 5000) }); return looking
   }
   function connected(on, word) {
@@ -433,6 +433,27 @@
   // Hands-free: he listens again as soon as he has finished talking.
   function handsFree() { if ($('sw-hands').classList.contains('on') && !on && !open && !stopped) listen() }
   $('sw-hands').addEventListener('click', function () { quiet = 0; setTimeout(function () { if ($('sw-hands').classList.contains('on')) handsFree(); else if (on) rec.abort() }) });   // off: drop what he was hearing
+  // ---- WHAT HE SAYS BY HIMSELF ----------------------------------------------
+  // Reminders and timers. The page keeps a question open at api/notices, and webserver.py answers it the moment there is
+  // something to say, so it also works in a tab you can't see. A tab that was closed too soon hasn't shown it: then the next one does.
+  var unsaid = [], shown = 0, hearing = false;
+  function hear() {
+    if (hearing) return; hearing = true; var began = Date.now(), h = {}; if (CFG.apiToken) h['Authorization'] = 'Bearer ' + CFG.apiToken;
+    function waited() { return Date.now() - began > 5000 }                    // if not, something in between doesn't let him wait: no hurry then
+    fetch(brain.url.replace(/chat\/?$/, 'notices') + '?shown=' + shown, { headers: h, cache: 'no-store', signal: window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(60000) : undefined })
+      .then(function (r) { if (!r.ok) throw 0; return r.json() })
+      .then(function (d) {
+        unsaid = d.notices; if (unsaid.length) return speakUp(Date.now()); hearing = false; if (waited()) hear(); else setTimeout(hear, 5000)
+      }).catch(function () { hearing = false; if (waited()) find() })         // he was stopped, or this device was asleep. find() asks again when he's there
+  }
+  // First he finishes what he's saying, and so do you. But a minute is long enough for a reminder to wait.
+  function speakUp(since) {
+    if ((open || VOICE.busy || on && inp.value || document.documentElement.classList.contains('booting')) && Date.now() - since < 60000) { setTimeout(speakUp, 500, since); return }
+    var n = unsaid.shift(); shown = n.id; if (on) rec.abort();
+    NET.use(regionOf('set_reminder'), 3.5); act('JARVIS', n.text); add('bot', n.text, 'Jarvis');
+    speak(n.text, function () { setTimeout(function () { if (!VOICE.busy) handsFree() }, 600) });
+    if (unsaid.length) setTimeout(speakUp, 500, Date.now()); else { hearing = false; hear() }
+  }
   function counts() {
     var n = $('apl').querySelectorAll('.ap').length, w = document.querySelector('.wait'); $('np').textContent = n; $('pend').textContent = n + ' PENDING'; document.querySelectorAll('.nb').forEach(function (b) { b.textContent = n });
     w.classList.toggle('clear', !n); w.setAttribute('aria-label', n + ' waiting on you'); $('ld').textContent = (6 - (n ? 1 : 0)) + '/6'; if (!n) $('qmore').textContent = 'Nothing waiting on you.'; if (document.querySelector('.mod.on[data-m=approvals]')) $('psub').textContent = n + ' waiting on you'; NET.waiting(n)
