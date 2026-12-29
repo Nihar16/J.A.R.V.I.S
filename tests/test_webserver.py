@@ -369,6 +369,7 @@ def start(monkeypatch, *args, screen=True):
     monkeypatch.setattr(webserver.webbrowser, "open", lambda address: (opened.append(address), shown.set()))
     monkeypatch.setattr(webserver.Server, "serve_forever", lambda self: shown.wait(.5))
     monkeypatch.setattr(webserver.reminders, "start_scheduler", lambda ready: f"Reminders: on, {ready.__name__}")
+    monkeypatch.setattr(webserver.alerts, "start", lambda get_brain: f"Calls: on, with {get_brain().name}")
     monkeypatch.setattr(tools, "notify", None)
     webserver.main()
     return opened
@@ -379,6 +380,11 @@ def test_reminders_and_timers_go_to_the_open_page(notices, monkeypatch, capsys):
     assert "Reminders: on, listening" in capsys.readouterr().out  # they wait until a page is open
     tools.notify("Reminder: pizza")
     assert [text for _, text in notices.items] == ["Reminder: pizza"] and "Reminder: pizza" in capsys.readouterr().out
+
+
+def test_the_website_keeps_watch_for_something_to_call_you_about(monkeypatch, capsys):
+    start(monkeypatch, "--port", "0")
+    assert "Calls: on, with Ollama" in capsys.readouterr().out
 
 
 def test_starting_it_opens_the_dashboard(monkeypatch, capsys):

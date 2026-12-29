@@ -28,7 +28,8 @@ import requests
 
 import tools
 
-SHARED_TOOLS = ("remember", "forget", "set_reminder", "list_reminders", "cancel_reminder", "set_place_reminder")
+SHARED_TOOLS = ("remember", "forget", "set_reminder", "list_reminders", "cancel_reminder", "set_place_reminder",
+                "phone_rules")
 TOKEN = os.getenv("JARVIS_SHARE_TOKEN", "").strip()
 PORT = int(os.getenv("JARVIS_SHARE_PORT", "8765"))
 MAIN_URL = os.getenv("JARVIS_MAIN", "").strip().rstrip("/")

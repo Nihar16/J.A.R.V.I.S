@@ -356,12 +356,14 @@ def main():
     if trouble:
         sys.exit(f"Can't start the Telegram bot: {trouble}.")
 
+    import alerts
     import reminders
     import sharing
     import smarthome
     tools.keyboard = False  # nobody at this computer's keyboard: risky actions need the PIN in the chat
     tools.notify = lambda message: print(f"🔔 {message}")
-    print(f"J.A.R.V.I.S. on Telegram - brain: {brains.make_brain(args.brain).name}")
+    brain = brains.make_brain(args.brain)  # every chat has its own, this one only looks at new email
+    print(f"J.A.R.V.I.S. on Telegram - brain: {brain.name}")
     print(smarthome.status_line())
     shared = sharing.start()
     if shared:
@@ -369,6 +371,9 @@ def main():
     print(start(args.brain, reminders_too=True))
     if not (sharing.active and sharing.role == "satellite"):
         print(reminders.start_scheduler())
+    calls = alerts.start(lambda: brain)
+    if calls:
+        print(calls)
     print("Risky actions: approve by typing your PIN in the chat" if approval.pin_from_env() else
           "Risky actions: refused (set JARVIS_VOICE_PIN to approve them by typing it in the chat)")
     try:

@@ -31,6 +31,7 @@ SCOPES = ["Calendars.ReadWrite"]  # MSAL adds offline_access, so the login lasts
 TOKEN_FILE = DATA_DIR / "outlook_token.json"
 MAX_EVENTS = 100
 UTC = dt.timezone.utc
+FIELDS = "id,subject,start,end,location,bodyPreview,isAllDay,isCancelled,isOrganizer,responseStatus"
 
 
 def configured():
@@ -62,7 +63,9 @@ def _event(e):
     return {"id": e["id"], "title": e.get("subject") or "(no title)",
             "start": _parse(e["start"], all_day), "end": _parse(e["end"], all_day),
             "location": (e.get("location") or {}).get("displayName", ""),
-            "description": e.get("bodyPreview", "")}
+            "description": e.get("bodyPreview", ""), "mine": bool(e.get("isOrganizer")),
+            "declined": (e.get("responseStatus") or {}).get("response") == "declined",
+            "cancelled": bool(e.get("isCancelled"))}
 
 
 def _utc(value):
@@ -151,8 +154,7 @@ class OutlookCalendar:
 
     def list_events(self, start, end, query=None):
         params = {"startDateTime": start.astimezone(UTC).isoformat(), "endDateTime": end.astimezone(UTC).isoformat(),
-                  "$orderby": "start/dateTime", "$top": 50,
-                  "$select": "id,subject,start,end,location,bodyPreview,isAllDay,isCancelled"}
+                  "$orderby": "start/dateTime", "$top": 50, "$select": FIELDS}
         page = self._call("GET", "/me/calendarView", params=params)
         events = []
         while True:
@@ -176,8 +178,7 @@ class OutlookCalendar:
         return _event(self._call("POST", "/me/events", json=body))
 
     def get_event(self, event_id):
-        return _event(self._call("GET", f"/me/events/{self._id(event_id)}",
-                                 params={"$select": "id,subject,start,end,location,bodyPreview,isAllDay"}))
+        return _event(self._call("GET", f"/me/events/{self._id(event_id)}", params={"$select": FIELDS}))
 
     def delete_event(self, event_id):
         # For a meeting you organized, Outlook sends the attendees a cancellation.

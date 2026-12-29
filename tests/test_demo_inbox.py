@@ -142,3 +142,20 @@ def test_extract_body_prefers_plain_text_and_strips_html():
                  "<style>p{}</style><p>Hello &amp; welcome</p><script>x()</script>")["body"]}
     assert googleapps.extract_body(html_only) == "Hello & welcome"
     assert googleapps.extract_body({"mimeType": "image/png"}) == "(no readable text)"
+
+
+def test_mail_he_has_seen_can_be_left_out(demo):
+    everything = [m["id"] for m in demo.search_email("is:unread", 10)]
+    assert [m["id"] for m in demo.search_email("is:unread", 1, skip=everything[:1])] == everything[1:2]
+
+
+def test_the_demo_calendar_knows_whose_event_it_is(demo):
+    assert demo.create_event("Gym", dt.datetime.now(googleapps.local_tz()), dt.datetime.now(googleapps.local_tz()))["mine"]
+    whose = {e["title"]: e["mine"] for e in demo.events}
+    assert whose["Dentist"] and not whose["Project review"]
+
+
+def test_an_event_someone_called_off_is_not_listed(demo):
+    demo.get_event("evt3")["cancelled"] = True
+    assert "Dentist" not in call("list_events", days=3)
+    assert demo.get_event("evt3")["cancelled"]

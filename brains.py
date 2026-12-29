@@ -15,6 +15,7 @@ import time
 
 import requests
 
+import alerts  # adds the phone_me and phone_rules tools when JARVIS_CALL_ME is set
 import attachments
 import briefing  # adds the morning_briefing tool
 import googleapps  # adds calendar and email tools when set up
@@ -38,6 +39,9 @@ KEEP_SECONDS = 3600      # and not when you come back after an hour: by then you
 # How much a local model can keep in mind while there's a file to read, in tokens. Ollama's own setting is about
 # 4,000 on most computers: a page or two, and it quietly skips the rest. More needs more memory.
 OLLAMA_CONTEXT = int(os.getenv("JARVIS_OLLAMA_CONTEXT", "16384"))
+SMALL_MODEL = "claude-haiku-5-5"  # for small questions that come up many times a day, see pick()
+PICK = {"type": "object", "properties": {"numbers": {"type": "array", "items": {"type": "integer"}}},
+        "required": ["numbers"], "additionalProperties": False}  # the form its answer has to have
 
 
 def _file_note(files):
@@ -88,6 +92,17 @@ def system_prompt():
     prompt += "\n\nToday is " + datetime.date.today().strftime("%A, %d %B %Y") + \
               ". For the exact time, use get_datetime."
     return prompt
+
+
+def _picked(answer):
+    """The numbers in a model's answer to pick()."""
+    try:
+        numbers = json.loads(answer)["numbers"]
+        if all(isinstance(n, int) for n in numbers):
+            return numbers
+    except (ValueError, KeyError, TypeError):
+        pass
+    raise RuntimeError(f"no usable answer from the model: {answer[:80]!r}")
 
 
 def default_on_tool(name, args):
@@ -299,6 +314,23 @@ class ClaudeBrain:
             return ""
         return " ".join(b.text for b in response.content if b.type == "text").strip()
 
+    def pick(self, system, text):
+        """Which of the numbered things in `text` fit what `system` asks for? Returns their numbers, or None if Claude
+        won't read one of them. A small model is good enough for this and costs next to nothing."""
+        response = self.client.messages.create(
+            model=os.getenv("JARVIS_CALL_MODEL", "").strip() or SMALL_MODEL,
+            max_tokens=4000,  # it may think a little before it answers
+            timeout=60,
+            system=system,
+            messages=[{"role": "user", "content": text}],
+            output_config={"effort": "low", "format": {"type": "json_schema", "schema": PICK}},
+        )
+        if response.stop_reason == "refusal":
+            return None
+        if response.stop_reason != "end_turn":
+            raise RuntimeError(f"no usable answer from the model ({response.stop_reason})")
+        return _picked("".join(b.text for b in response.content if b.type == "text"))
+
 
 class OllamaBrain:
     name = "Ollama"
@@ -454,6 +486,15 @@ class OllamaBrain:
         })
         r.raise_for_status()
         return re.sub(r"<think>.*?</think>", "", r.json()["message"].get("content", ""), flags=re.S).strip()
+
+    def pick(self, system, text):
+        """Same as ClaudeBrain.pick, but the local model does it."""
+        r = requests.post(f"{self.host}/api/chat", timeout=300, json={
+            "model": self.model, "stream": False, "format": PICK,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": text}],
+        })
+        r.raise_for_status()
+        return _picked(re.sub(r"<think>.*?</think>", "", r.json()["message"].get("content", ""), flags=re.S))
 
 
 def claude_credentials_available():

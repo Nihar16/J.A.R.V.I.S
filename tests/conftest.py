@@ -18,8 +18,11 @@ sys.path.insert(0, str(ROOT))
 
 os.environ["HA_URL"] = "demo"
 os.environ["JARVIS_GOOGLE"] = "demo"
+os.environ["JARVIS_CALL_ME"] = "+12025550123"  # a made-up number, so the phone tools are there. Without Twilio's settings nobody is called
 for name in ("HA_TOKEN", "JARVIS_VOICE_PIN", "JARVIS_ANNOUNCE_SPEAKERS", "JARVIS_TTS_ENGINE",
-             "JARVIS_FOLLOW_ME", "JARVIS_ROOM", "JARVIS_SHARE", "JARVIS_MAIN", "ANTHROPIC_API_KEY"):
+             "JARVIS_FOLLOW_ME", "JARVIS_ROOM", "JARVIS_SHARE", "JARVIS_MAIN", "ANTHROPIC_API_KEY",
+             "TWILIO_ACCOUNT_SID", "TWILIO_AUTH_TOKEN", "TWILIO_PHONE_NUMBER", "JARVIS_CALL_ABOUT",
+             "JARVIS_CALL_NIGHT", "JARVIS_CALL_MAX", "JARVIS_CALL_MODEL"):
     os.environ.pop(name, None)
 
 import googleapps  # noqa: E402  (registers the calendar and email tools)

@@ -417,12 +417,14 @@ def main():
     if trouble:
         sys.exit(f"Can't start the Discord bot: {trouble}.")
 
+    import alerts
     import reminders
     import sharing
     import smarthome
     tools.keyboard = False  # nobody at this computer's keyboard
     tools.notify = lambda message: print(f"🔔 {message}")
-    print(f"J.A.R.V.I.S. on Discord - brain: {brains.make_brain(args.brain).name}")
+    brain = brains.make_brain(args.brain)  # every chat has its own, this one only looks at new email
+    print(f"J.A.R.V.I.S. on Discord - brain: {brain.name}")
     print(smarthome.status_line())
     shared = sharing.start()
     if shared:
@@ -430,6 +432,9 @@ def main():
     print(start(args.brain, reminders_too=True))
     if not (sharing.active and sharing.role == "satellite"):
         print(reminders.start_scheduler())
+    calls = alerts.start(lambda: brain)
+    if calls:
+        print(calls)
     try:
         while True:
             time.sleep(3600)
