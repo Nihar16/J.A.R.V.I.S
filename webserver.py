@@ -18,18 +18,24 @@ every chat message instead (put the same value in web/js/config.js as apiToken).
 
 Files: the dashboard's Files region asks /api/files for the folders in JARVIS_FILES (or your home
 folder), and /api/files/open for one file. They only look, never change anything. With no token
-they answer only a browser on this computer itself: from your phone, or through Docker, set
-JARVIS_WEB_TOKEN first, so that nobody else on your Wi-Fi can read your files.
+they answer only a browser on this computer itself: from your phone, through Docker, or with a
+program in between (nginx, Caddy, Tailscale), set JARVIS_WEB_TOKEN first, so that nobody else on
+your Wi-Fi can read your files.
+
+Reminders and timers: every open page keeps a question waiting at /api/notices, which is answered the
+moment one is due. While no page is open, reminders wait in their file, unless jarvis.py or a bot runs too.
 """
 
 import argparse
 import base64
+import datetime as dt
 import hmac
 import ipaddress
 import json
 import os
 import sys
 import threading
+import time
 import webbrowser
 import shutil
 from functools import partial
@@ -39,6 +45,7 @@ from urllib.parse import parse_qs, quote, urlsplit
 import attachments
 import brains
 import folders
+import reminders
 import tools
 
 WEB_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "web")
@@ -50,10 +57,59 @@ SHOWN = {".png": "image/png", ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".gif
          ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime"}
 TEXT = {".txt", ".md", ".csv", ".log", ".json", ".py", ".js", ".css", ".ini", ".yaml", ".yml", ".toml", ".xml", ".html", ".htm", ".sh", ".bat"}
 HOME_NAMES = (".local", ".localhost", ".lan", ".home", ".home.arpa", ".internal", ".localdomain")  # never a website
+# A program in between, like nginx, Caddy or Tailscale, says so in one of these
+PASSED_ON = ("X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto", "X-Real-IP", "Forwarded", "Via")
 
 brain = None
 brain_lock = threading.Lock()  # one conversation, one turn at a time
 token = os.getenv("JARVIS_WEB_TOKEN", "")
+clock = dt.datetime.now
+
+
+class Notices:
+    """What Jarvis says by himself: reminders and timers. The open pages wait here for the next one."""
+    WAIT = 25    # seconds until a page gets an empty answer and asks again: nothing in between hangs up that soon
+    BREATH = 5   # seconds a page may take to do that
+
+    def __init__(self):
+        self.news = threading.Condition()
+        self.items = []   # (id, text). The id is the time in milliseconds, so it also goes up when he's started again
+        self.heard = 0    # the id of the last one a page has shown
+        self.waiting, self.asked = 0, float("-inf")  # how many pages wait now, and when the last one stopped
+
+    def add(self, text):
+        with self.news:
+            last = self.items[-1][0] if self.items else 0
+            self.items = [*self.items[-20:], (max(int(clock().timestamp() * 1000), last + 1), text)]
+            self.news.notify_all()
+
+    def listening(self):
+        """Whether a page is open."""
+        return self.waiting > 0 or time.monotonic() - self.asked < self.BREATH
+
+    def after(self, shown):
+        """What no page has shown yet, as soon as there is something. `shown`: the last one this page has shown.
+        Only then does it count as heard, because the answer is lost if the page is closed at that moment."""
+        with self.news:
+            if self.items:
+                self.heard = max(self.heard, min(shown, self.items[-1][0]))
+            heard = self.heard  # as it is now, so that two pages that wait both get the next one
+
+            def fresh():
+                return [(number, dt.datetime.fromtimestamp(number / 1000), text) for number, text in self.items
+                        if number > heard and clock().timestamp() - number / 1000 < reminders.LATE_LIMIT.total_seconds()]
+            self.waiting += 1
+            try:
+                self.news.wait_for(fresh, self.WAIT)
+            finally:
+                self.waiting -= 1
+                self.asked = time.monotonic()
+            now = clock()
+            return [{"id": number, "text": text if now - when < dt.timedelta(minutes=2) else
+                     f"You missed this {reminders._fmt(when, now)}. {text}"} for number, when, text in fresh()]
+
+
+notices = Notices()
 
 
 def at_home(origin):
@@ -88,7 +144,7 @@ class Handler(SimpleHTTPRequestHandler):
                 self.send_header("Access-Control-Allow-Origin", origin)
         self.send_header("X-Content-Type-Options", "nosniff")
         self.send_header("Referrer-Policy", "no-referrer")
-        if self.path.startswith(("/data/", "/js/config.js", "/api/files")):
+        if self.path.startswith(("/data/", "/js/config.js", "/api/files", "/api/notices")):
             self.send_header("Cache-Control", "no-store")
         else:  # browsers may keep a copy, but must ask if it's still good: an update never mixes with old files
             self.send_header("Cache-Control", "no-cache")
@@ -116,6 +172,20 @@ class Handler(SimpleHTTPRequestHandler):
         given = self.headers.get("Authorization", "")
         return hmac.compare_digest(given.encode(), f"Bearer {token}".encode())
 
+    def _from_home(self):
+        """Whether a page from this computer or your own network is asking, not another website."""
+        origin = self.headers.get("Origin")  # left out when a page asks its own address
+        if origin is not None:
+            return at_home(origin)
+        return self.headers.get("Sec-Fetch-Site") != "cross-site" and at_home("http://" + self.headers.get("Host", "localhost"))
+
+    def _from_here(self):
+        """Whether a browser on this computer itself is asking. A program in between runs here too, but asks for
+        somebody else. And a website can point its own name at this computer, so the name has to be one from home."""
+        return (ipaddress.ip_address(self.client_address[0].split("%")[0]).is_loopback
+                and not any(name in self.headers for name in PASSED_ON)
+                and at_home("http://" + self.headers.get("Host", "localhost")))
+
     def _refuse(self, status, error, unread=0):
         """Say no. What the browser is still sending is read first, or it would never see the answer."""
         while unread > 0:
@@ -128,10 +198,30 @@ class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         path = self.path.split("?")[0]
         if path == "/api/health":
-            return self._json(200, {"ok": True, "brain": brain.name, "model": brain.model, "files": attachments.MAX_BYTES})
+            return self._json(200, {"ok": True, "brain": brain.name, "model": brain.model, "files": attachments.MAX_BYTES,
+                                    "notices": True})
+        if path == "/api/notices":
+            return self._notices()
         if path in ("/api/files", "/api/files/open"):
             return self._files(path)
         return super().do_GET()
+
+    def _notices(self):
+        """What Jarvis says by himself. There's no answer until there is something, or until Notices.WAIT is over."""
+        if not self._authorized():
+            return self._json(401, {"error": "missing or wrong token"})
+        if not token and not self._from_home():
+            return self._json(403, {"error": "only a page from this computer or your own network may listen. "
+                                             "To use another address, set JARVIS_WEB_TOKEN"})
+        try:
+            shown = int(parse_qs(urlsplit(self.path).query).get("shown", ["0"])[0])
+        except ValueError:
+            shown = 0
+        news = notices.after(shown)
+        try:
+            self._json(200, {"notices": news})
+        except OSError:
+            pass  # the page was closed while it waited
 
     def _files(self, path):
         """The Files region: one folder as JSON, or one file. Read-only."""
@@ -140,7 +230,7 @@ class Handler(SimpleHTTPRequestHandler):
         origin = self.headers.get("Origin")
         if self.headers.get("Sec-Fetch-Site") == "cross-site" or (origin is not None and not token and not at_home(origin)):
             return self._json(403, {"error": "only this dashboard may look at your files"})
-        if not token and not ipaddress.ip_address(self.client_address[0].split("%")[0]).is_loopback:
+        if not token and not self._from_here():
             return self._json(403, {"error": "To see your files from another device, start Jarvis with JARVIS_WEB_TOKEN "
                                              "set and put the same value in web/js/config.js as apiToken."})
         asked = (parse_qs(urlsplit(self.path).query).get("path") or [""])[0]
@@ -272,7 +362,11 @@ def main():
         sys.stdout.reconfigure(encoding="utf-8", errors="replace", line_buffering=True)
 
     tools.keyboard = False  # no one can type "y" in a browser tab, so risky actions are refused
-    tools.notify = lambda msg: print(f"🔔 {msg}")
+
+    def notify(message):
+        print(f"🔔 {message}")
+        notices.add(message)
+    tools.notify = notify
     brain = brains.make_brain(args.brain)
 
     try:
@@ -285,6 +379,7 @@ def main():
     print(f"J.A.R.V.I.S. web dashboard - brain: {brain.name} ({brain.model})")
     print(f"Open {address}  (this window has to stay open; Ctrl+C stops Jarvis)")
     print("To give Jarvis his own app window and icon: Control > App > Install Jarvis")
+    print(reminders.start_scheduler(ready=notices.listening))
     if args.host == "0.0.0.0" and not token:
         print("⚠️  Reachable from your network with no token. Set JARVIS_WEB_TOKEN to lock the chat.")
         print("   Until then, Files on the dashboard only works on this computer itself.")

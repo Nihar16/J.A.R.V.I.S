@@ -6,6 +6,7 @@ Reminders are saved in data/reminders.json, so they survive restarts (handy on a
 Raspberry Pi). When one is due, Jarvis says it out loud (or prints it in text mode).
 If Jarvis was off when a reminder was due, it still gives it when it starts, unless it's
 more than 12 hours late. Repeating reminders simply move on to their next time.
+On the website they wait until a page is open.
 """
 
 import datetime as dt
@@ -235,16 +236,38 @@ def check(now=None):
     return [message for message, room in said]
 
 
-def start_scheduler():
-    """Check for due reminders in the background. Returns a status line."""
+_mine = None  # held by a Jarvis that can always reach you, for as long as it runs: the website then leaves them to it
+
+
+def give(ready=None):
+    """Give what's due now. `ready` is for the website: see start_scheduler."""
+    global _mine
+    jobs, turn = [check, check_places], None
+    if ready is None:
+        _mine = _mine or tools.claim("reminders")
+    else:
+        if not ready():  # nobody would hear them. The phone still gets the ones by place
+            jobs = [check_places] if os.getenv("JARVIS_PHONE_NOTIFY", "").strip() else []
+        turn = tools.claim("reminders") if jobs else None
+        if not turn:
+            return
+    for job in jobs:
+        try:
+            job()
+        except Exception as e:  # a bad file shouldn't stop future reminders
+            print(f"(reminder check failed: {e})")
+    if turn:
+        turn.close()
+
+
+def start_scheduler(ready=None):
+    """Check for due reminders in the background. Returns a status line.
+    The website can only give them while a page is open, so it passes `ready`, which says if one is. The rest of the
+    time they wait in the file. If the voice or a bot runs on this computer too, it leaves them to that one."""
     def loop():
         time.sleep(5)  # let Jarvis say hello before any reminders it missed while it was off
         while True:
-            for job in (check, check_places):
-                try:
-                    job()
-                except Exception as e:  # a bad file shouldn't stop future reminders
-                    print(f"(reminder check failed: {e})")
+            give(ready)
             time.sleep(CHECK_EVERY)
 
     with _lock:

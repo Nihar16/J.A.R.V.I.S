@@ -1,11 +1,16 @@
 """The web dashboard's server, and that the page's parts still fit together."""
 
 import base64
+import datetime as dt
 import http.client
 import json
+import os
 import re
+import shutil
 import socket
+import subprocess
 import threading
+import time
 from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -226,7 +231,130 @@ def test_garbage_gets_a_plain_no(site, capsys):
 
 def test_health_says_what_jarvis_can_take(site):
     health = json.loads(request(site, "GET", "/api/health").read())
-    assert health == {"ok": True, "brain": "fake", "model": "test", "files": attachments.MAX_BYTES}
+    assert health == {"ok": True, "brain": "fake", "model": "test", "files": attachments.MAX_BYTES, "notices": True}
+
+
+# ---------------------------------------------------------------- what he says by himself
+
+@pytest.fixture
+def notices(monkeypatch):
+    """Reminders and timers for the open pages. Nobody waits long here."""
+    monkeypatch.setattr(webserver, "notices", webserver.Notices())
+    monkeypatch.setattr(webserver.Notices, "WAIT", .05)
+    return webserver.notices
+
+
+def news(address, shown=None, **headers):
+    """What an open page is told, when the last thing it showed was `shown`."""
+    response = request(address, "GET", "/api/notices" + ("" if shown is None else f"?shown={shown}"), **headers)
+    assert response.status == 200 and response.getheader("Cache-Control") == "no-store"
+    return json.loads(response.read())["notices"]
+
+
+def in_the_background(ask, *args):
+    """Start asking. Returns what waits for the answer."""
+    answers = []
+    thread = threading.Thread(target=lambda: answers.append(ask(*args)), daemon=True)
+    thread.start()
+    return lambda: (thread.join(5), answers[0])[1]
+
+
+def until(condition):
+    end = time.monotonic() + 5
+    while not condition() and time.monotonic() < end:
+        time.sleep(.005)
+    assert condition()
+
+
+def test_an_open_page_hears_about_a_timer_at_once(site, notices, monkeypatch):
+    monkeypatch.setattr(webserver.Notices, "WAIT", 60)
+    pages = [in_the_background(news, site) for _ in range(2)]  # your computer and your phone
+    until(lambda: notices.waiting == 2)
+    notices.add("Reminder: pizza")
+    assert [[n["text"] for n in answer()] for answer in pages] == [["Reminder: pizza"]] * 2
+
+
+def test_what_no_page_has_shown_goes_to_the_next_one(site, notices):
+    notices.add("Reminder: pizza")
+    [pizza] = news(site)
+    assert news(site) == [pizza]  # the first page may have been closed at that very moment
+    assert news(site, pizza["id"]) == [] == news(site)  # it has been shown now, and once is enough
+    notices.add("Reminder: tea")
+    [tea] = news(site, pizza["id"])
+    assert tea["text"] == "Reminder: tea" and tea["id"] > pizza["id"]
+
+
+def test_two_at_the_same_moment_both_arrive(site, notices):
+    notices.add("Reminder: pizza")
+    notices.add("Reminder: tea")
+    assert [n["text"] for n in news(site)] == ["Reminder: pizza", "Reminder: tea"]
+
+
+def test_a_page_that_stayed_open_hears_from_the_next_jarvis(site, notices, monkeypatch):
+    notices.add("Reminder: pizza")
+    [pizza] = news(site)
+    monkeypatch.setattr(webserver, "notices", webserver.Notices())  # he was started again
+    assert news(site, pizza["id"]) == []
+    webserver.notices.add("Reminder: tea")
+    assert [n["text"] for n in news(site, pizza["id"])] == ["Reminder: tea"]
+
+
+def test_a_late_one_says_when_it_was(site, notices, monkeypatch):
+    monkeypatch.setattr(webserver, "clock", lambda: dt.datetime(2026, 12, 23, 18, 2))
+    notices.add("Reminder: pizza")
+    monkeypatch.setattr(webserver, "clock", lambda: dt.datetime(2026, 12, 23, 20, 30))
+    assert [n["text"] for n in news(site)] == ["You missed this today at 6:02 PM. Reminder: pizza"]
+    monkeypatch.setattr(webserver, "clock", lambda: dt.datetime(2026, 12, 24, 6, 3))  # the pizza is long gone
+    assert news(site) == []
+
+
+def test_jarvis_knows_whether_a_page_is_open(site, notices, monkeypatch):
+    assert not notices.listening()
+    monkeypatch.setattr(webserver.Notices, "WAIT", 60)
+    answer = in_the_background(news, site)
+    until(notices.listening)
+    notices.add("Reminder: pizza")
+    answer()
+    assert notices.listening()  # it asks again in a moment
+    monkeypatch.setattr(webserver.Notices, "BREATH", 0)
+    assert not notices.listening()  # it didn't
+
+
+@pytest.mark.parametrize("headers", [{"Origin": "https://evil.example"}, {"Sec_Fetch_Site": "cross-site"}, {"Host": "evil.example:8000"}])
+def test_other_websites_cant_listen_in(site, notices, headers, monkeypatch):
+    notices.add("Reminder: call the doctor")
+    assert request(site, "GET", "/api/notices?shown=99999999999999", **headers).status == 403
+    assert not notices.listening() and len(news(site)) == 1  # and they can't make him think you've heard it
+    monkeypatch.setattr(webserver, "token", "secret")
+    assert request(site, "GET", "/api/notices", **headers).status == 401
+    assert news(site, Authorization="Bearer secret", **headers)
+
+
+@pytest.mark.parametrize("headers", [{"Origin": "http://localhost:5500", "Sec_Fetch_Site": "same-site"}, {"Host": "192.168.1.20:8000"},
+                                     {"Host": "host.docker.internal:8000", "X_Forwarded_For": "192.168.1.30"}])
+def test_your_own_pages_can_listen(site, notices, headers):
+    notices.add("Reminder: pizza")
+    response = request(site, "GET", "/api/notices", **headers)
+    assert response.status == 200 and response.getheader("Access-Control-Allow-Origin") == headers.get("Origin")
+
+
+def test_closing_the_page_while_it_waits_is_no_trouble(site, notices, monkeypatch, capsys):
+    monkeypatch.setattr(webserver.Notices, "WAIT", 60)
+    with socket.create_connection(site, timeout=10) as s:
+        s.sendall(b"GET /api/notices HTTP/1.1\r\nHost: localhost\r\n\r\n")
+        until(lambda: notices.waiting)
+    for text in ("Reminder: pizza", "Reminder: tea"):
+        notices.add(text)
+    until(lambda: not notices.waiting)
+    monkeypatch.setattr(webserver.Notices, "WAIT", .05)
+    assert [n["text"] for n in news(site)] == ["Reminder: pizza", "Reminder: tea"]  # the next page has them
+    assert "Traceback" not in capsys.readouterr().err
+
+
+@pytest.mark.parametrize("shown", ["", "nonsense", "-5", "1e9"])
+def test_a_garbled_question_still_gets_the_news(site, notices, shown):
+    notices.add("Reminder: pizza")
+    assert len(news(site, shown)) == 1
 
 
 # ---------------------------------------------------------------- starting it
@@ -240,8 +368,17 @@ def start(monkeypatch, *args, screen=True):
     monkeypatch.delenv("WAYLAND_DISPLAY", raising=False)
     monkeypatch.setattr(webserver.webbrowser, "open", lambda address: (opened.append(address), shown.set()))
     monkeypatch.setattr(webserver.Server, "serve_forever", lambda self: shown.wait(.5))
+    monkeypatch.setattr(webserver.reminders, "start_scheduler", lambda ready: f"Reminders: on, {ready.__name__}")
+    monkeypatch.setattr(tools, "notify", None)
     webserver.main()
     return opened
+
+
+def test_reminders_and_timers_go_to_the_open_page(notices, monkeypatch, capsys):
+    start(monkeypatch, "--port", "0")
+    assert "Reminders: on, listening" in capsys.readouterr().out  # they wait until a page is open
+    tools.notify("Reminder: pizza")
+    assert [text for _, text in notices.items] == ["Reminder: pizza"] and "Reminder: pizza" in capsys.readouterr().out
 
 
 def test_starting_it_opens_the_dashboard(monkeypatch, capsys):
@@ -325,6 +462,16 @@ def test_everything_the_page_loads_is_there_and_in_the_docker_image():
         assert (WEB / name).is_file(), name
         assert re.search(rf"^COPY .*\b{re.escape(name.split('/')[0])}\b", dockerfile, re.M), f"{name} isn't copied into the image"
     assert not re.search(r'(?:src|href)="(?:https?:)?//', page) and "http" not in "".join(re.findall(r"url\(([^)]+)\)", css))  # nothing from the internet
+
+
+@pytest.mark.parametrize("script", sorted(p.relative_to(WEB).as_posix() for p in [*WEB.glob("*.js"), *WEB.glob("js/*.js")]))
+def test_the_browser_can_read_every_script(script):
+    """One bracket too few, and the browser skips the whole file without a word on the page."""
+    node = shutil.which("node")
+    if not node and not os.getenv("CI"):
+        pytest.skip("needs Node.js")
+    checked = subprocess.run([node, "--check", str(WEB / script)], capture_output=True, text=True)
+    assert checked.returncode == 0, checked.stderr
 
 
 # ---------------------------------------------------------------- install as an app

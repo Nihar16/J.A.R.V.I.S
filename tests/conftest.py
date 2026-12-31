@@ -23,6 +23,7 @@ for name in ("HA_TOKEN", "JARVIS_VOICE_PIN", "JARVIS_ANNOUNCE_SPEAKERS", "JARVIS
     os.environ.pop(name, None)
 
 import googleapps  # noqa: E402  (registers the calendar and email tools)
+import reminders  # noqa: E402  (registers the reminder tools)
 import smarthome  # noqa: E402  (registers the smart home tools)
 import tools  # noqa: E402
 
@@ -35,6 +36,9 @@ def clean_state(tmp_path, monkeypatch):
     monkeypatch.setattr(googleapps, "google", googleapps.DemoBackend())
     monkeypatch.setattr(tools, "MEMORY_FILE", tmp_path / "memory.json")
     monkeypatch.setattr(tools, "NOTES_FILE", tmp_path / "notes.md")
+    monkeypatch.setattr(tools, "DATA_DIR", tmp_path)
+    monkeypatch.setattr(reminders, "REMINDERS_FILE", tmp_path / "reminders.json")
+    monkeypatch.setattr(reminders, "PLACE_STATE_FILE", tmp_path / "place_state.json")
     monkeypatch.setattr(tools, "keyboard", True)
     monkeypatch.setattr(tools, "approve", None)
     monkeypatch.setattr(tools, "announce", lambda question: None)
