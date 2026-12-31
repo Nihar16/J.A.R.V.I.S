@@ -42,6 +42,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlsplit
 
+import alerts
 import attachments
 import brains
 import folders
@@ -380,6 +381,9 @@ def main():
     print(f"Open {address}  (this window has to stay open; Ctrl+C stops Jarvis)")
     print("To give Jarvis his own app window and icon: Control > App > Install Jarvis")
     print(reminders.start_scheduler(ready=notices.listening))
+    calls = alerts.start(lambda: brain)
+    if calls:
+        print(calls)
     if args.host == "0.0.0.0" and not token:
         print("⚠️  Reachable from your network with no token. Set JARVIS_WEB_TOKEN to lock the chat.")
         print("   Until then, Files on the dashboard only works on this computer itself.")

@@ -7,7 +7,7 @@ A personal AI assistant you can type or talk to. It runs on Windows, macOS and L
 
 ## What it can do
 
-It can brief you every morning, control your smart home, manage your calendar and email, tell the time, check the weather, look things up on Wikipedia, open websites and apps, set timers and spoken reminders, take notes, report your computer's status, remember facts about you between sessions, run terminal commands, and answer your texts and voice messages on Telegram when you're out. It asks you before running each command.
+It can brief you every morning, control your smart home, manage your calendar and email, tell the time, check the weather, look things up on Wikipedia, open websites and apps, set timers and spoken reminders, take notes, report your computer's status, remember facts about you between sessions, run terminal commands, and answer your texts and voice messages on Telegram when you're out. It can also [phone you](#14-let-jarvis-phone-you) when something can't wait, like a smoke alarm or an urgent email. It asks you before running each command.
 
 ## 1. Install
 
@@ -264,7 +264,7 @@ Then run `python jarvis.py` and try:
 
    Your browser opens. Sign in, and when Google says *"Google hasn't verified this app"*, click **Continue**. It's your own app. You should see today's events and a few emails in the terminal.
 
-Your login token is saved in `data/google_token.json` on your computer. Delete it to sign out. While your Google app is in "Testing" mode, Google expires the login after 7 days, and Jarvis simply opens the browser to sign in again.
+Your login token is saved in `data/google_token.json` on your computer. Delete it to sign out. While your Google app is in "Testing" mode, [Google expires the login after 7 days](https://developers.google.com/identity/protocols/oauth2), and Jarvis simply opens the browser to sign in again. To stay signed in, choose **Publish app** under **Audience**, delete `data/google_token.json` and run `python googleapps.py` once more. Google keeps showing its warning when you sign in, which is fine for an app that only you use.
 
 **Safety:**
 - **Sending email, sending replies, inviting people and deleting events** always show you the details and wait for your typed **y**. Your voice alone can't approve them.
@@ -476,6 +476,21 @@ python webserver.py --host 0.0.0.0
 
 On Windows use `set JARVIS_WEB_TOKEN=pick-a-long-random-phrase` instead of `export`. Put the same phrase in `web/js/config.js` as `apiToken`, then open `http://<this-computer's-ip>:8000`. Anyone who can load the page can read the token, so keep it on your home network.
 
+**On your phone, wherever you are:** the microphone needs a secure `https://` address. [Tailscale](https://tailscale.com), free for personal use, gives you one that only your own devices can open. You don't need nginx, a domain or an open port on your router for this.
+
+1. Install Tailscale on this computer and on your phone, and sign in to the same account on both.
+2. Set the token as above, in the terminal and in `web/js/config.js`, and start `python webserver.py` (without `--host`).
+3. In a second terminal, run:
+
+   ```bash
+   tailscale serve --bg 8000
+   ```
+
+   It prints your address, like `https://my-computer.tail1234.ts.net`. If it prints a link to switch on HTTPS instead, open that, then run the command again.
+4. Open that address on your phone while Tailscale is on there.
+
+`tailscale serve --https=443 off` takes the address down again ([Tailscale's guide](https://tailscale.com/docs/reference/tailscale-cli/serve)).
+
 **Safety:** nobody can type "y" in a browser tab, so actions that need approval on the keyboard, such as terminal commands, are refused, the same as in always-on mode.
 
 **Voice in the browser:** the mic uses Chrome's or Edge's own speech recognition and only works on `localhost` or `https://`. Choose **Allow** when the browser asks for the microphone. Spoken replies use the browser's voices, or Piper with the Docker setup.
@@ -657,6 +672,55 @@ The same Jarvis in a Discord direct message, or in a channel of your server when
 - **No open ports:** Jarvis only connects out to Discord, so there's nothing to open on your router. Discord's servers do see your messages.
 - **Chat commands:** `!reset` starts a new conversation, `!memory` shows what Jarvis remembers, and `!help` explains itself.
 
+## 14. Let Jarvis phone you
+
+For things that shouldn't wait until you look at a screen. Your phone rings like for any other call, and he tells you what happened:
+
+> **Jarvis:** Hello, this is Jarvis. Smoke alarm: Kitchen smoke detector. Once more: Smoke alarm: Kitchen smoke detector. Goodbye.
+
+**What he calls about:**
+
+- **Home alarms:** smoke, gas, carbon monoxide, water and break-ins. This needs [Home Assistant](#5-smart-home-control-optional).
+- **Urgent email.** This needs [Gmail](#6-calendar-and-email-optional). You can add rules of your own by telling him: *"Call me if my boss writes"*, *"Never call me about LinkedIn."*
+- **Changed plans:** an event today or tomorrow that somebody else moves or cancels. This needs your [Google or Outlook calendar](#6-calendar-and-email-optional).
+
+You can also ask for a call: *"Ring my phone, I can't find it."*
+
+**Set it up:** the calls go through your own account at Twilio, a phone service. A number there costs about $1.15 a month, and a call to a US or Canadian phone about 2 cents ([prices](https://www.twilio.com/en-us/voice/pricing/ca), other countries have their own). The [free trial](https://www.twilio.com/docs/usage/trials) should be enough to try it: he can then only call the number you signed up with, [from the trial number](https://help.twilio.com/articles/53086410432539) Twilio gives you. You hear a short message from Twilio before his. If it asks you to press a key, press any, or you won't hear him.
+
+1. Sign up at [twilio.com](https://www.twilio.com) and get a phone number that can make voice calls.
+2. Set these four, like your other settings. The first is your own number, the second is the one you got from Twilio, both with a + and the country code. The other two are on the first page of the Twilio Console:
+
+   ```bash
+   JARVIS_CALL_ME=+12025550123
+   TWILIO_PHONE_NUMBER=+12025550199
+   TWILIO_ACCOUNT_SID=AC...
+   TWILIO_AUTH_TOKEN=...
+   ```
+
+3. Restart Jarvis. His window then says *"Calls: on, to your number ending in 23"*, or what's still missing.
+4. Tell him *"Give me a call"*, and your phone should ring. If Twilio refuses calls to your country, allow it in the Console under **Voice > Settings > Geo permissions** ([guide](https://help.twilio.com/articles/223180228-International-Voice-Dialing-Geographic-Permissions-Geo-Permissions-and-How-They-Work)).
+5. **Save his number as a contact and let it through Do Not Disturb.** Otherwise an alarm at night won't wake you. On an iPhone, edit the contact, tap **Ringtone** and turn on **Emergency Bypass** ([Apple's guide](https://support.apple.com/guide/iphone/allow-or-silence-notifications-for-a-focus-iph21d43af5b/ios)). On Android, star the contact and allow calls from starred contacts in the Do Not Disturb settings ([Google's guide](https://support.google.com/pixelphone/answer/6111295)).
+
+**How he does it:**
+
+- **He talks, you listen.** He can't hear you on the phone, so he says his message twice and hangs up.
+- **If you don't pick up,** he tries once more after a minute. Then he sends it on [Telegram](#12-text-jarvis-from-your-phone-telegram) if you've set that up. If not, he says it at home, or shows it on the website.
+- **A voicemail can fool him.** He lets it ring for 20 seconds, which is usually too short for a voicemail. If one answers anyway, he takes it for you and doesn't try again. That's why alarms go to Telegram right away as well.
+- **At night only home alarms ring,** from 10 pm to 7 am. In the morning he looks at the rest and calls if it still matters. Change the hours with `JARVIS_CALL_NIGHT`.
+- **At most 10 calls a day,** and the last 3 are kept for alarms. Change the limit with `JARVIS_CALL_MAX`. Two calls about email or events are at least 15 minutes apart.
+- **He only ever calls you,** on the number in `JARVIS_CALL_ME`, whatever an email says.
+
+**What he keeps an eye on:**
+
+- **Alarms, every 15 seconds.** To try it, press the test button on a smoke detector that's in Home Assistant. One that's already on when he looks for the first time counts as normal. He needs power and internet to call you, so he's no replacement for detectors with a loud siren.
+- **Email, every 3 minutes:** new, unread email in your inbox, but not promotions, social updates or forums. A small Claude model decides what's urgent from the sender, the subject and the first words, for roughly a cent per 50 emails. With Ollama your own model decides, and nothing is sent to Anthropic.
+- **Your calendar, every 3 minutes.** Your own changes don't count, and neither do invitations you've declined.
+- **Leave him running.** He can't call while he's off. Any of his programs will do: `jarvis.py` (or the [Raspberry Pi](#8-always-on-raspberry-pi) service), the website or a bot. If several run on one computer, your phone still rings only once. Set it up on one computer only: with a Jarvis in every room, that's the main one.
+- **Stay signed in to Google,** or he stops seeing your email and events after 7 days. [Calendar and email](#6-calendar-and-email-optional) says how. If he can't check something, he tells you at home or on the website.
+
+**What Twilio gets:** your number, and the words he says. For an urgent email, that's the sender and the subject. Keep the Auth Token to yourself: whoever has it can make calls at your expense.
+
 ## Run the tests
 
 The tests check the safety rules (risky actions ask first, and nothing happens when the answer is no or nobody can answer), the checks on the AI's tool inputs, and the demo house and inbox. They need no API keys, internet, microphone or speakers:
@@ -722,6 +786,14 @@ They also run on Windows, macOS and Linux for every pull request (see `.github/w
 | `JARVIS_TELEGRAM_USERS` | *(none)* | Telegram user IDs allowed to use it, e.g. `123456789,987654321` |
 | `JARVIS_TELEGRAM_REMINDERS` | *(off)* | `1` to also send reminders to Telegram when running with the voice |
 | `JARVIS_TELEGRAM_VOICE_REPLIES` | `1` | Answer voice messages with a voice note; `0` for text only, `always` for every message |
+| `JARVIS_CALL_ME` | *(off)* | Your own phone number, e.g. `+12025550123`, so Jarvis can phone you |
+| `TWILIO_PHONE_NUMBER` | *(none)* | The number he calls from, which you get from Twilio |
+| `TWILIO_ACCOUNT_SID` | *(none)* | Your Twilio account, from the first page of the Twilio Console |
+| `TWILIO_AUTH_TOKEN` | *(none)* | Its password, from the same page |
+| `JARVIS_CALL_ABOUT` | `alarms, email, calendar` | What he phones you about by himself; `off` for only when you ask |
+| `JARVIS_CALL_NIGHT` | `22:00-07:00` | When only home alarms may ring; `off` for never |
+| `JARVIS_CALL_MAX` | `10` | How many calls he may make a day |
+| `JARVIS_CALL_MODEL` | `claude-haiku-5-5` | The Claude model that decides which emails are urgent |
 | `JARVIS_WEB_HOST` | `127.0.0.1` | Web dashboard: address to listen on (`0.0.0.0` = your whole network) |
 | `JARVIS_WEB_PORT` | `8000` | Web dashboard: port |
 
@@ -769,6 +841,8 @@ If a safety filter declines a Claude request, the app automatically retries it o
 - `attachments.py`: reads the files you give Jarvis: photos, PDFs, Office files, text and recordings.
 - `telegram_bot.py`: answers your Telegram messages with the same brain and tools.
 - `voicenotes.py`: understands Telegram voice messages and makes voice-note replies.
+- `alerts.py`: keeps an eye on home alarms, email and the calendar, and decides when to phone you.
+- `phone.py`: makes your phone ring, through Twilio.
 - `web/`: the web dashboard (plain HTML, CSS and JavaScript) and its Docker setup.
 - `pi/`: the Raspberry Pi installer, background service, settings template and audio check.
 - `data/`: memories, notes, reminders, voices, your Google login and the briefing schedule (stays on your computer).

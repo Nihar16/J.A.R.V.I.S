@@ -14,6 +14,7 @@ import os
 import re
 import sys
 
+import alerts
 import approval
 import brains
 import briefing
@@ -182,6 +183,9 @@ def main():
         print(shared)
     if not (sharing.active and sharing.role == "satellite"):  # the main Jarvis keeps the reminders
         print(reminders.start_scheduler())
+    calls = alerts.start(lambda: brain)
+    if calls:
+        print(calls)
     if discord_bot.TOKEN:  # and on Discord
         print(discord_bot.start(args.brain,
                                 reminders_too=os.getenv("JARVIS_DISCORD_REMINDERS", "").strip() in ("1", "true", "yes")))

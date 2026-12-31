@@ -31,12 +31,14 @@ class FakeGraph:
     def __init__(self):
         self.requests, self.events, self.expire_next = [], {}, False
 
-    def add(self, event_id, subject, start, minutes=60, all_day=False, cancelled=False, location=""):
+    def add(self, event_id, subject, start, minutes=60, all_day=False, cancelled=False, location="", mine=False,
+            answer="accepted"):
         def graph_time(t):
             return {"dateTime": t.astimezone(UTC).replace(tzinfo=None).isoformat() + ".0000000", "timeZone": "UTC"}
         self.events[event_id] = {"id": event_id, "subject": subject, "isAllDay": all_day, "isCancelled": cancelled,
                                  "start": graph_time(start), "end": graph_time(start + dt.timedelta(minutes=minutes)),
-                                 "location": {"displayName": location}, "bodyPreview": "notes"}
+                                 "location": {"displayName": location}, "bodyPreview": "notes",
+                                 "isOrganizer": mine, "responseStatus": {"response": answer}}
 
     def __call__(self, method, url, headers=None, timeout=None, params=None, json=None):
         self.requests.append({"method": method, "url": url, "headers": headers, "params": params, "json": json})
@@ -62,7 +64,8 @@ class FakeGraph:
         if method == "DELETE":
             del self.events[event_id]
             return FakeResponse(204)
-        return FakeResponse(200, self.events[event_id])
+        wanted = (params or {}).get("$select", "").split(",")
+        return FakeResponse(200, {k: v for k, v in self.events[event_id].items() if k in wanted})
 
 
 @pytest.fixture
@@ -148,3 +151,19 @@ def test_with_gmail_too_email_still_works(graph, monkeypatch):
     monkeypatch.setattr(googleapps, "google", googleapps.OutlookWithMail(outlook.OutlookCalendar(), googleapps.DemoBackend()))
     assert "Sam Lee" in call("check_email")
     assert briefing.email_section().startswith("Email:")
+
+
+def test_it_is_clear_whose_event_it_is_and_whether_it_is_off(graph):
+    graph.add("mine", "Dentist", soon(1), mine=True, answer="organizer")
+    graph.add("theirs", "Project review", soon(2))
+    graph.add("no", "Party", soon(3), answer="declined")
+    graph.add("off", "Standup", soon(4), cancelled=True)
+    now = dt.datetime.now(UTC)
+    listed = {e["title"]: e for e in googleapps.google.list_events(now, now + dt.timedelta(days=1))}
+    assert "Standup" not in listed
+    for title, event_id, mine, declined, cancelled in [("Dentist", "mine", True, False, False),
+                                                       ("Project review", "theirs", False, False, False),
+                                                       ("Party", "no", False, True, False),
+                                                       ("Standup", "off", False, False, True)]:
+        for event in [googleapps.google.get_event(event_id)] + ([listed[title]] if title in listed else []):
+            assert (event["mine"], event["declined"], event["cancelled"]) == (mine, declined, cancelled), title

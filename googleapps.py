@@ -52,11 +52,13 @@ def parse_time(text):
 # ==========================================================================
 
 class GoogleBackend:
-    def __init__(self):
+    def __init__(self, sign_in=True):
         self._calendar = self._gmail = None
+        self.sign_in = sign_in  # False: never open the sign-in page
 
     def _creds(self):
         try:
+            from google.auth.exceptions import RefreshError
             from google.auth.transport.requests import Request
             from google.oauth2.credentials import Credentials
             from google_auth_oauthlib.flow import InstalledAppFlow
@@ -68,9 +70,11 @@ class GoogleBackend:
         if creds and creds.expired and creds.refresh_token:
             try:
                 creds.refresh(Request())
-            except Exception:
+            except RefreshError:
                 creds = None  # refresh token revoked or expired: sign in again
         if not creds or not creds.valid:
+            if not self.sign_in:
+                raise RuntimeError("Google needs you to sign in again. Run: python googleapps.py")
             print("\n🔑 Opening your browser to sign in to Google (one time only)...")
             flow = InstalledAppFlow.from_client_secrets_file(str(CREDENTIALS_FILE), SCOPES)
             creds = flow.run_local_server(port=0)
@@ -96,14 +100,18 @@ class GoogleBackend:
     @staticmethod
     def _event(e):
         def when(x):
+            if not x:  # a cancelled event may come back with nothing but its id
+                return None
             return parse_time(x["dateTime"]) if "dateTime" in x else dt.date.fromisoformat(x["date"])
-        return {"id": e["id"], "title": e.get("summary", "(no title)"), "start": when(e["start"]),
-                "end": when(e["end"]), "location": e.get("location", ""),
-                "description": e.get("description", "")}
+        you = next((a for a in e.get("attendees", []) if a.get("self")), {})
+        return {"id": e["id"], "title": e.get("summary", "(no title)"), "start": when(e.get("start")),
+                "end": when(e.get("end")), "location": e.get("location", ""),
+                "description": e.get("description", ""), "mine": bool(e.get("organizer", {}).get("self")),
+                "declined": you.get("responseStatus") == "declined", "cancelled": e.get("status") == "cancelled"}
 
     def list_events(self, start, end, query=None):
         params = dict(calendarId="primary", timeMin=start.isoformat(), timeMax=end.isoformat(),
-                      singleEvents=True, orderBy="startTime", maxResults=25)
+                      singleEvents=True, orderBy="startTime", maxResults=250)
         if query:
             params["q"] = query
         return [self._event(e) for e in self.calendar.events().list(**params).execute().get("items", [])]
@@ -119,17 +127,23 @@ class GoogleBackend:
         return self._event(e)
 
     def get_event(self, event_id):
-        return self._event(self.calendar.events().get(calendarId="primary", eventId=event_id).execute())
+        try:
+            return self._event(self.calendar.events().get(calendarId="primary", eventId=event_id).execute())
+        except Exception as e:
+            if getattr(getattr(e, "resp", None), "status", None) not in (404, 410):  # Google's HttpError
+                raise
+            raise ValueError(f"No event with id {event_id}. Use list_events to find the right id.")
 
     def delete_event(self, event_id):
         self.calendar.events().delete(calendarId="primary", eventId=event_id, sendUpdates="all").execute()
 
     # ---- email
 
-    def search_email(self, query, limit):
-        found = self.gmail.users().messages().list(userId="me", q=query, maxResults=limit).execute()
+    def search_email(self, query, limit, skip=()):
+        """The newest emails that match, without the ones whose ids are in `skip`."""
+        found = self.gmail.users().messages().list(userId="me", q=query, maxResults=min(500, limit + len(skip))).execute()
         results = []
-        for m in found.get("messages", []):
+        for m in [m for m in found.get("messages", []) if m["id"] not in skip][:limit]:
             msg = self.gmail.users().messages().get(
                 userId="me", id=m["id"], format="metadata",
                 metadataHeaders=["From", "Subject", "Date"]).execute()
@@ -208,6 +222,8 @@ class DemoBackend:
             {"id": "evt3", "title": "Dentist", "start": at(1, 11), "end": at(1, 12), "location": "Smile Dental", "description": ""},
             {"id": "evt4", "title": "Project review", "start": at(2, 15), "end": at(2, 16), "location": "Room 4B", "description": ""},
         ]
+        for e in self.events:  # the dentist is your own entry, the others were sent to you
+            e.update(mine=e["title"] == "Dentist", declined=False, cancelled=False)
         self.emails = [
             {"id": "msg1", "thread_id": "t1", "from": "Sam Lee <sam@example.com>", "subject": "Lunch today?",
              "date": "today", "message_id": "<m1@example.com>",
@@ -222,13 +238,14 @@ class DemoBackend:
         self.sent, self.drafts, self._next = [], [], 5
 
     def list_events(self, start, end, query=None):
-        found = [e for e in self.events if start <= e["start"] < end]
+        found = [e for e in self.events if start <= e["start"] < end and not e["cancelled"]]
         if query:
             found = [e for e in found if query.lower() in (e["title"] + " " + e["location"]).lower()]
         return sorted(found, key=lambda e: e["start"])
 
     def create_event(self, title, start, end, location="", attendees=()):
-        e = {"id": f"evt{self._next}", "title": title, "start": start, "end": end, "location": location, "description": ""}
+        e = {"id": f"evt{self._next}", "title": title, "start": start, "end": end, "location": location, "description": "",
+             "mine": True, "declined": False, "cancelled": False}
         self._next += 1
         self.events.append(e)
         print(f"   📅 [demo] created event {e['id']}" + (f", invited {', '.join(attendees)}" if attendees else ""))
@@ -244,9 +261,10 @@ class DemoBackend:
         self.events.remove(self.get_event(event_id))
         print(f"   📅 [demo] deleted event {event_id}")
 
-    def search_email(self, query, limit):
+    def search_email(self, query, limit, skip=()):
         words = [w for w in query.lower().split() if ":" not in w]  # ignore Gmail operators like is:unread
-        found = [m for m in self.emails if all(w in (m["from"] + m["subject"] + m["body"]).lower() for w in words)]
+        found = [m for m in self.emails if m["id"] not in skip
+                 and all(w in (m["from"] + m["subject"] + m["body"]).lower() for w in words)]
         return [{**m, "snippet": m["body"][:100]} for m in found[:limit]]
 
     def get_email(self, email_id):
@@ -303,6 +321,16 @@ def _connect():
 
 
 google = _connect()
+
+
+def for_background():
+    """The calendar and inbox for work that goes on by itself. Google's library isn't made for two threads at once, so
+    that gets a connection of its own, and one that never opens the sign-in page out of nowhere."""
+    def own(backend):
+        return GoogleBackend(sign_in=False) if isinstance(backend, GoogleBackend) else backend
+    if isinstance(google, OutlookWithMail):
+        return OutlookWithMail(google.calendar, own(google.mail))
+    return own(google)
 
 
 # ==========================================================================

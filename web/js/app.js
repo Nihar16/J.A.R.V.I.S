@@ -32,7 +32,7 @@
   var REGION_TOOLS = {
     memory: 'remember forget take_note read_notes add_to_list show_list check_off',
     calendar: 'list_events create_event delete_event set_reminder set_place_reminder list_reminders cancel_reminder set_timer get_datetime',
-    inbox: 'check_email read_email draft_email send_email reply_to_email',
+    inbox: 'check_email read_email draft_email send_email reply_to_email phone_me phone_rules',
     home: 'list_devices device_status control_device set_light set_temperature announce which_room',
     music: 'play_music music_control now_playing follow_me',
     world: 'morning_briefing get_weather lookup web_search open_website',
